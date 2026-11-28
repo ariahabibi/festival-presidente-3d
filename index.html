@@ -52,7 +52,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
 input[type=range]{width:100%;accent-color:var(--yel);margin:0}
 select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-variant-numeric:tabular-nums}
 .stat{background:#161A20;border-radius:8px;padding:6px 8px;min-width:0}
 .stat b{display:block;font:500 16px var(--mono)}
 .stat span{font-size:10.5px;color:var(--mute)}
@@ -79,6 +79,7 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
 #load{position:fixed;inset:0;display:grid;place-items:center;font:500 13px var(--mono);color:var(--mute);pointer-events:none}
 @media (max-width:600px){.brand small{display:none}.card{top:calc(env(safe-area-inset-top,0px) + 112px)}
   .fit{grid-template-columns:1fr}.hleg i{width:80px}}
+@media (max-width:600px){.stats{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -113,6 +114,7 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
     <div class="stat"><b id="sStand">–</b><span>bases en gradas</span></div>
     <div class="stat"><b id="sDiff">–</b><span>difieren &gt; <span class="thrv">1.0</span> m</span></div>
     <div class="stat"><b id="sMean">–</b><span>diferencia media</span></div>
+    <div class="stat"><b id="sClash">–</b><span>columnas que chocan con un techo</span></div>
   </div>
   <div class="thr x"><label for="thr">Rojo si terreno real y modelo difieren más de</label>
     <select id="thr"><option value="0.3">0.3 m</option><option value="0.5">0.5 m</option><option value="1" selected>1.0 m</option></select></div>
@@ -142,6 +144,7 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
     <span><i style="background:var(--amber)"></i>base en gradas</span>
     <span><i style="background:var(--red)"></i>terreno ≠ modelo</span>
     <span><i style="background:var(--yel)"></i>torres PR15 · tarima</span>
+    <span><i style="background:#B04DFF"></i>techo del estadio · columna que choca</span>
   </div>
   <p class="note x">Toca una base: alturas y corte de su línea. Toca el terreno: su altura.
     Precisión del escaneo: ±0.10 m en cancha, ±0.3–0.5 m en gradas. Los escalones de las gradas no se ven en el
@@ -184,6 +187,21 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
     if (i0 < 0 || j0 < 0 || i0 + 1 >= NX || j0 + 1 >= NY) return null;
     const tx = fx - i0, ty = fy - j0, k = j0 * NX + i0;
     return H[k] * (1 - tx) * (1 - ty) + H[k + 1] * tx * (1 - ty) + H[k + NX] * (1 - tx) * ty + H[k + NX + 1] * tx * ty;
+  }
+  // canopies / roofs: second scan surface over the floor (canopy_scan.py), int16 cm, NO = none
+  const dec16 = (b64) => new Int16Array(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)).buffer);
+  const NO = HJ.canopy ? HJ.canopy.no_data : -32768;
+  const CU = HJ.canopy && HJ.canopy.under_cm_b64 ? dec16(HJ.canopy.under_cm_b64) : null;
+  const CT = HJ.canopy && HJ.canopy.top_cm_b64 ? dec16(HJ.canopy.top_cm_b64) : null;
+  function canopyAt(x, y, r = 0.4) {                       // lowest canopy underside (m) within r of the point, or null
+    if (!CU) return null;
+    const ic = Math.round((x - BX0) / RES), jc = Math.round((y - BY0) / RES), n = Math.ceil(r / RES);
+    let best = null;
+    for (let j = Math.max(jc - n, 0); j <= Math.min(jc + n, NY - 1); j++)
+      for (let i = Math.max(ic - n, 0); i <= Math.min(ic + n, NX - 1); i++) {
+        const v = CU[j * NX + i]; if (v !== NO && (best === null || v < best)) best = v;
+      }
+    return best === null ? null : best / 100;
   }
   const [[M00, M01], [M10, M11]] = HJ.utm.M, [T0, T1] = HJ.utm.t;
   const toUTM = (x, y) => [M00 * x + M01 * y + T0, M10 * x + M11 * y + T1];
@@ -264,6 +282,28 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
   });
   const terrain = new THREE.Mesh(tg, terrainMat); scene.add(terrain);
 
+  // canopy surfaces (top and underside) as translucent violet sheets, one quad per fully covered cell
+  if (CU && CT) {
+    for (const [G, op] of [[CT, 0.55], [CU, 0.35]]) {
+      const P = [], I = [], map = new Int32Array(nv).fill(-1);
+      const vid = (k) => {
+        if (map[k] < 0) { const i = k % NX, j = (k - i) / NX; map[k] = P.length / 3;
+          P.push(BX0 + i * RES - PIV[0], G[k] / 100, -(BY0 + j * RES - PIV[1])); }
+        return map[k];
+      };
+      for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+        const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1;
+        if (G[a] === NO || G[b] === NO || G[c] === NO || G[d] === NO) continue;
+        I.push(vid(a), vid(b), vid(d), vid(a), vid(d), vid(c));
+      }
+      if (!I.length) continue;
+      const cg = new THREE.BufferGeometry();
+      cg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); cg.setIndex(I);
+      scene.add(new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0xb04dff, transparent: true, opacity: op,
+        side: THREE.DoubleSide, depthWrite: false })));
+    }
+  }
+
   // --- rest of the stadium (decimated photo scan) for context; cut out where the height grid is drawn
   const clip = new THREE.Vector4(BX0 - PIV[0] + 0.3, BX1 - PIV[0] - 0.3, -(BY1 - PIV[1]) + 0.3, -(BY0 - PIV[1]) - 0.3);
   const glbB64 = (await getJSON("estadio_glb.json")).glb_base64;    // GLB shipped as base64 JSON (host serves .json)
@@ -317,7 +357,8 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
   const gap = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.09, 1, 6),
     new THREE.MeshBasicMaterial({ color: 0xff3340 }), N);
   scene.add(disc, gap);
-  const COL = { field: new THREE.Color(0x2f6bff), stand: new THREE.Color(0xffb020), diff: new THREE.Color(0xff3340) };
+  const COL = { field: new THREE.Color(0x2f6bff), stand: new THREE.Color(0xffb020), diff: new THREE.Color(0xff3340),
+    clash: new THREE.Color(0xb04dff) };
   const labels = new THREE.Group(); labels.visible = false; scene.add(labels);
   function sprite(text) {
     const c = document.createElement("canvas"); c.width = 128; c.height = 56;
@@ -340,7 +381,8 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
     for (const c of D.columns) {
       const [x, y] = baseXY(c, t, lat), z = hAt(x, y);
       if (z == null) { n++; continue; }
-      const d = Math.abs(z - modelBase(c)); if (d > THR) n++; s += d; m++;
+      const cu = canopyAt(x, y), d = Math.abs(z - modelBase(c));
+      if (d > THR || (cu !== null && c.top > cu)) n++; s += d; m++;          // a column into a roof counts as a problem
     }
     return { n, mean: m ? s / m : Infinity };
   }
@@ -348,19 +390,21 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
   function place(t, lat = LAT) {
     T = Math.min(1, Math.max(0, t)); LAT = lat;
     struct.position.copy(W(PIV[0] + SH[0] * T + LAT, PIV[1] + SH[1] * T, FIELD)); struct.rotation.y = ANG * T;
-    let nF = 0, nS = 0, nD = 0, sum = 0; state = [];
+    let nF = 0, nS = 0, nD = 0, nC = 0, sum = 0; state = [];
     D.columns.forEach((c, i) => {
       const [x, y] = baseXY(c, T, LAT), zr = hAt(x, y), z = zr == null ? 0 : zr;
       const base = modelBase(c), diff = z - base, isStand = z >= 0.5, bad = zr == null || Math.abs(diff) > THR;
-      if (isStand) nS++; else nF++; if (bad) nD++; sum += Math.abs(diff);
+      const cu = canopyAt(x, y), clash = cu !== null && c.top > cu;
+      if (isStand) nS++; else nF++; if (bad) nD++; if (clash) nC++; sum += Math.abs(diff);
       m4.compose(W(x, y, FIELD + z + 0.06), q.identity(), sc.set(1, 1, 1)); disc.setMatrixAt(i, m4);
-      disc.setColorAt(i, bad ? COL.diff : isStand ? COL.stand : COL.field);
+      disc.setColorAt(i, clash ? COL.clash : bad ? COL.diff : isStand ? COL.stand : COL.field);
       const lo = Math.min(z, c.bot), hi = Math.max(z, c.bot), len = Math.max(hi - lo, 0.001);
       m4.compose(W(x, y, FIELD + (lo + hi) / 2), q.identity(), sc.set(1, Math.abs(c.bot - z) > 0.3 ? len : 0.001, 1));
       gap.setMatrixAt(i, m4);
       labels.children[i].position.copy(W(x, y, FIELD + z + 2.2));
-      state.push({ c, x, y, z, known: zr != null, base, diff });
+      state.push({ c, x, y, z, known: zr != null, base, diff, cu, clash });
     });
+    $("sClash").textContent = nC;
     disc.instanceMatrix.needsUpdate = true; disc.instanceColor.needsUpdate = true; gap.instanceMatrix.needsUpdate = true;
     $("sField").textContent = nF; $("sStand").textContent = nS; $("sDiff").textContent = nD;
     $("sMean").textContent = (sum / N).toFixed(2) + " m";
@@ -461,6 +505,8 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
       <div class="kv"><span>base en el modelo</span><b>${f2(s.base)}</b></div>
       <div class="kv ${bad ? "warn" : ""}"><span>diferencia (real − modelo)</span><b>${s.known ? f2(s.diff) : "—"}</b></div>
       <div class="kv"><span>inicio del montante · cima</span><b>${f2(s.c.bot)} · ${f2(s.c.top)}</b></div>
+      ${s.cu !== null ? `<div class="kv ${s.clash ? "warn" : ""}"><span>techo / marquesina encima</span><b>${f2(s.cu)}${s.clash
+        ? ` · choca ${(s.c.top - s.cu).toFixed(2)} m` : ` · libre ${(s.cu - s.c.top).toFixed(2)} m`}</b></div>` : ""}
       <div class="sec"><div class="lbl">Corte por la línea ${k.line} · ${side} (escala vertical exagerada)</div>${sectionSVG(i)}</div>
       <p class="note">Línea amarilla = terreno del escaneo. Punto = base sobre el terreno real, círculo = nivel de la base
         en el modelo; rojo si difieren más de ${THR.toFixed(1)} m. Los escalones no se ven en el escaneo.</p>`;
@@ -477,7 +523,8 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
     card.innerHTML = `<h3>Punto<button type="button" aria-label="Cerrar" id="cx">×</button></h3>
       <div class="kv"><span>terreno (escaneo)</span><b>${f2(z)} ${accOf(z)}</b></div>
       <div class="kv"><span>UTM 19N</span><b>${E.toFixed(2)} E · ${Nn.toFixed(2)} N</b></div>
-      <p class="note">Altura sobre la cancha. ${z >= 0.5 ? "En gradas el escaneo suaviza los escalones (rampa)." : ""}</p>`;
+      ${canopyAt(x, y) !== null ? `<div class="kv"><span>techo / marquesina encima</span><b>${f2(canopyAt(x, y))}</b></div>` : ""}
+      <p class="note">Altura sobre la cancha (bajo un techo: el piso). ${z >= 0.5 ? "En gradas el escaneo suaviza los escalones (rampa)." : ""}</p>`;
     card.hidden = false; $("cx").onclick = closeCard;
   }
   function rayTerrain(ray) {                                   // march the view ray down onto the height grid
@@ -541,7 +588,7 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
   $("ids").onclick = () => { labels.visible = !labels.visible; $("ids").setAttribute("aria-pressed", String(labels.visible)); };
 
   computeFit(); place(0, 0); view("air");
-  window.__fp = { hAt, baseXY, evaluate, D, state: () => state };      // for checks from the console
+  window.__fp = { hAt, canopyAt, baseXY, evaluate, D, state: () => state };      // for checks from the console
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   (function loop() {
     requestAnimationFrame(loop);
