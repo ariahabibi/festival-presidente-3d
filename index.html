@@ -1,0 +1,556 @@
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Festival Presidente en 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: full-screen 3D stage, one floating control sheet at the bottom (phone first), title chip at the top.
+   Heights: the terrain is the cleaned drone height map (0.2 m cells), coloured by height with 0.5 m contours. */
+:root{
+  --bg:#0E1013; --panel:rgba(16,18,22,.92); --line:#2A2E36; --fg:#EEF0F3; --mute:#9AA0AA;
+  --red:#FF3340; --green:#22D46E; --blue:#2F6BFF; --amber:#FFB020; --yel:#FFD400;
+  --ramp:linear-gradient(90deg,#1F4FD9 0%,#1AB3BF 6.7%,#FAD41A 26.7%,#FA731A 53.3%,#D91F38 100%);
+  --display:"Archivo","Arial Narrow",system-ui,sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden}
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+[hidden]{display:none!important}
+.top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(16px,env(safe-area-inset-left,0px));
+  right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.brand{font-family:var(--display);font-weight:800;font-stretch:112%;letter-spacing:.02em;font-size:15px;
+  background:var(--panel);border:1px solid var(--line);padding:8px 12px;border-radius:10px;pointer-events:auto}
+.brand small{display:block;font-family:var(--body);font-weight:400;font-size:11px;color:var(--mute);letter-spacing:0}
+.chip{font-family:var(--mono);font-size:12px;padding:7px 10px;border-radius:999px;background:var(--panel);
+  border:1px solid var(--line);pointer-events:auto}
+.chip b{color:var(--yel);font-weight:500}
+.hleg{display:flex;align-items:center;gap:6px;font-size:11px}
+.hleg i{display:block;width:120px;height:8px;border-radius:4px;background:var(--ramp)}
+.sheet{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));
+  bottom:calc(env(safe-area-inset-bottom,0px) + 10px);max-width:600px;margin:0 auto;background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:9px;backdrop-filter:blur(8px);
+  max-height:calc(100vh - 150px);overflow:auto}
+.lbl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.hdr{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hdr button{font:600 11px var(--body);color:var(--mute);background:none;border:1px solid var(--line);border-radius:999px;
+  padding:5px 10px;cursor:pointer}
+.sheet.min .x{display:none}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.seg button,.row button{font:600 13px var(--body);color:var(--fg);background:#1B1F26;border:1px solid var(--line);
+  border-radius:9px;padding:9px 6px;cursor:pointer}
+.seg button small{display:block;font-weight:400;font-size:10.5px;color:var(--mute)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:#0E1013;border-color:var(--fg)}
+.seg button[aria-pressed="true"] small{color:#3A3F48}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row button{flex:1 1 auto;padding:8px 10px;font-size:12px}
+.row button[aria-pressed="true"]{border-color:var(--yel);color:var(--yel)}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--yel);margin:0}
+select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-variant-numeric:tabular-nums}
+.stat{background:#161A20;border-radius:8px;padding:6px 8px;min-width:0}
+.stat b{display:block;font:500 16px var(--mono)}
+.stat span{font-size:10.5px;color:var(--mute)}
+.fit{display:grid;grid-template-columns:minmax(0,210px) 1fr;gap:12px;align-items:start}
+.fit canvas{width:100%;height:auto;image-rendering:pixelated;border-radius:6px;border:1px solid var(--line);cursor:crosshair;display:block}
+.fit .ax{display:flex;justify-content:space-between;font:500 10px var(--mono);color:var(--mute);margin-top:3px}
+.fit p{margin:0;font-size:12px;line-height:1.5}
+.fit p b{font-family:var(--mono);font-weight:500;color:var(--yel)}
+.fit button{margin-top:6px;font:600 12px var(--body);color:#0E1013;background:var(--yel);border:0;border-radius:8px;padding:7px 10px;cursor:pointer}
+.thr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.note{font-size:11px;color:var(--mute);line-height:1.45;margin:0}
+.card{position:fixed;top:calc(env(safe-area-inset-top,0px) + 100px);right:max(16px,env(safe-area-inset-right,0px));
+  width:min(360px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:10px 12px;font-size:12.5px;display:grid;gap:4px;font-variant-numeric:tabular-nums;max-height:calc(100vh - 130px);overflow:auto}
+.card h3{margin:0;font:800 18px var(--display);font-stretch:112%;display:flex;justify-content:space-between;align-items:center}
+.card h3 button{font:600 16px var(--body);color:var(--mute);background:none;border:0;cursor:pointer;padding:0 4px}
+.card .kv{display:flex;justify-content:space-between;gap:12px}
+.card .kv span{color:var(--mute)}
+.card .warn{color:var(--red)}
+.card .sec{margin-top:6px}
+.card .sec svg{display:block;width:100%;height:auto}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:500 13px var(--mono);color:var(--mute);pointer-events:none}
+@media (max-width:600px){.brand small{display:none}.card{top:calc(env(safe-area-inset-top,0px) + 112px)}
+  .fit{grid-template-columns:1fr}.hleg i{width:80px}}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="stage"></div>
+<div id="load">Cargando estadio y alturas…</div>
+<div class="top">
+  <div class="brand">FESTIVAL PRESIDENTE · ESCENARIO A<small>Estructura YAS sobre el escaneo de dron del estadio</small></div>
+  <div class="chip" id="poschip">Posición <b>A · adelante</b></div>
+  <div class="chip hleg" id="hleg" title="Altura sobre la cancha, del escaneo"><span>0</span><i></i><span>15 m</span></div>
+</div>
+<div class="card" id="card" hidden></div>
+
+<div class="sheet" role="region" aria-label="Controles">
+  <div class="hdr"><span class="lbl">Dónde va el escenario</span>
+    <button type="button" id="more" aria-expanded="true">Ocultar detalles</button></div>
+  <div class="seg" id="seg">
+    <button type="button" data-t="0" aria-pressed="true">Adelante<small>Posición A</small></button>
+    <button type="button" data-t="0.5" aria-pressed="false">Medio<small>A + 3.9 m N</small></button>
+    <button type="button" data-t="1" aria-pressed="false">Atrás<small>TOUCHME +7.8 m N</small></button>
+  </div>
+  <div class="seg two" id="mode">
+    <button type="button" data-mode="1" aria-pressed="true">Relieve<small>colores por altura</small></button>
+    <button type="button" data-mode="0" aria-pressed="false">Foto<small>escaneo de dron</small></button>
+  </div>
+  <label class="lbl x" for="slider">Norte–sur (entre A y TOUCHME) · <span id="shift">0.0 m</span></label>
+  <input class="x" id="slider" type="range" min="0" max="100" step="1" value="0">
+  <label class="lbl x" for="lat">Este–oeste · <span id="lshift">0.0 m</span></label>
+  <input class="x" id="lat" type="range" min="-30" max="30" step="1" value="0">
+  <div class="stats x">
+    <div class="stat"><b id="sField">–</b><span>bases en cancha</span></div>
+    <div class="stat"><b id="sStand">–</b><span>bases en gradas</span></div>
+    <div class="stat"><b id="sDiff">–</b><span>difieren &gt; <span class="thrv">1.0</span> m</span></div>
+    <div class="stat"><b id="sMean">–</b><span>diferencia media</span></div>
+  </div>
+  <div class="thr x"><label for="thr">Rojo si terreno real y modelo difieren más de</label>
+    <select id="thr"><option value="0.3">0.3 m</option><option value="0.5">0.5 m</option><option value="1" selected>1.0 m</option></select></div>
+  <div class="fit x">
+    <div>
+      <div class="lbl" style="margin-bottom:4px">Mapa de ajuste · toca para mover</div>
+      <canvas id="fit" width="200" height="164" tabindex="0" aria-label="Mapa de ajuste: bases que difieren según la posición"></canvas>
+      <div class="ax"><span>O −3 m</span><span>este–oeste</span><span>E +3 m</span></div>
+    </div>
+    <div>
+      <p id="fitTxt">Calculando…</p>
+      <button type="button" id="goBest">Ir al mejor ajuste</button>
+      <p class="note" style="margin-top:8px">Cada celda = una posición del escenario (arriba = TOUCHME, abajo = A).
+        Verde = pocas bases que difieren, rojo = muchas. Círculo blanco = posición actual, estrella = mejor ajuste.</p>
+    </div>
+  </div>
+  <div class="row">
+    <button type="button" id="fly" aria-pressed="false">▶ Sobrevolar</button>
+    <button type="button" data-view="air">Aérea</button>
+    <button type="button" data-view="front">Público</button>
+    <button type="button" data-view="L">Ala izq.</button>
+    <button type="button" data-view="R">Ala der.</button>
+    <button type="button" id="ids" aria-pressed="false">Números</button>
+  </div>
+  <div class="legend x">
+    <span><i style="background:var(--blue)"></i>base en cancha</span>
+    <span><i style="background:var(--amber)"></i>base en gradas</span>
+    <span><i style="background:var(--red)"></i>terreno ≠ modelo</span>
+    <span><i style="background:var(--yel)"></i>torres PR15 · tarima</span>
+  </div>
+  <p class="note x">Toca una base: alturas y corte de su línea. Toca el terreno: su altura.
+    Precisión del escaneo: ±0.10 m en cancha, ±0.3–0.5 m en gradas. Los escalones de las gradas no se ven en el
+    escaneo (aparecen como rampa): confirmar en obra si cada placa cae en huella o en borde.</p>
+</div>
+
+<script>
+/* Collapsible control sheet: collapsed by default on phones so the 3D view stays visible. */
+(function () {
+  const sheet = document.querySelector(".sheet"), btn = document.getElementById("more");
+  const set = (min) => {
+    sheet.classList.toggle("min", min);
+    btn.setAttribute("aria-expanded", String(!min));
+    btn.textContent = min ? "Detalles" : "Ocultar detalles";
+  };
+  set(window.matchMedia("(max-width:600px)").matches);
+  btn.addEventListener("click", () => set(!sheet.classList.contains("min")));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const getJSON = async (u) => (await fetch(u)).json();
+  const [D, HJ] = await Promise.all([getJSON("estructura.json"), getJSON("alturas.json")]);
+  const FIELD = D.field_z, PIV = D.pivot, ANG = D.touchme.angle_rad, SH = D.touchme.shift;
+  // scan frame (x east, y north, z up) -> three (X = x, Y = z, Z = -y), recentred on the stage pivot
+  const W = (x, y, z) => new THREE.Vector3(x - PIV[0], z - FIELD, -(y - PIV[1]));
+  const ACC = HJ.accuracy;
+
+  // --- height grid: cleaned drone DSM, int16 cm above the field, same bilinear lookup as the setting-out sheets
+  const [BX0, BX1, BY0, BY1] = HJ.box, RES = HJ.res, NX = HJ.nx, NY = HJ.ny;
+  const raw = Uint8Array.from(atob(HJ.h_cm_b64), (ch) => ch.charCodeAt(0));
+  const Hc = new Int16Array(raw.buffer), H = new Float32Array(Hc.length);
+  for (let i = 0; i < Hc.length; i++) H[i] = Hc[i] / 100;
+  function hAt(x, y) {                                     // metres above the field at scan (x, y), null off the grid
+    const fx = (x - BX0) / RES, fy = (y - BY0) / RES, i0 = Math.floor(fx), j0 = Math.floor(fy);
+    if (i0 < 0 || j0 < 0 || i0 + 1 >= NX || j0 + 1 >= NY) return null;
+    const tx = fx - i0, ty = fy - j0, k = j0 * NX + i0;
+    return H[k] * (1 - tx) * (1 - ty) + H[k + 1] * tx * (1 - ty) + H[k + NX] * (1 - tx) * ty + H[k + NX + 1] * tx * ty;
+  }
+  const [[M00, M01], [M10, M11]] = HJ.utm.M, [T0, T1] = HJ.utm.t;
+  const toUTM = (x, y) => [M00 * x + M01 * y + T0, M10 * x + M11 * y + T1];
+  const accOf = (z) => (z >= 0.5 ? ACC.stands_m : ACC.field_m) + " m";
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  $("stage").appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0e1013);
+  scene.fog = new THREE.Fog(0x0e1013, 220, 520);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 2000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 4; controls.maxDistance = 400;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.0));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(60, 120, 40); scene.add(sun);
+
+  function resize() {
+    const w = innerWidth, h = innerHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = w < h ? 66 : 50;          // portrait phone: wider lens so both wings stay in frame
+    camera.updateProjectionMatrix();
+  }
+  addEventListener("resize", resize); resize();
+
+  // --- terrain: the height grid as a mesh, photo or height colours + 0.5 m contour lines
+  const nv = NX * NY, pos = new Float32Array(nv * 3), uvs = new Float32Array(nv * 2), hg = new Float32Array(nv);
+  const [E0, E1, N0, N1] = HJ.ortho.extent;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const k = j * NX + i, x = BX0 + i * RES, y = BY0 + j * RES, h = H[k], [E, N] = toUTM(x, y);
+    pos[3 * k] = x - PIV[0]; pos[3 * k + 1] = h; pos[3 * k + 2] = -(y - PIV[1]);
+    uvs[2 * k] = (E - E0) / (E1 - E0); uvs[2 * k + 1] = (N - N0) / (N1 - N0); hg[k] = h;
+  }
+  const idx = new Uint32Array((NX - 1) * (NY - 1) * 6);
+  for (let j = 0, p = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+    const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1;      // a,b along +x; c,d one row north (-Z)
+    idx[p++] = a; idx[p++] = b; idx[p++] = d; idx[p++] = a; idx[p++] = d; idx[p++] = c;
+  }
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  tg.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  tg.setAttribute("hgt", new THREE.BufferAttribute(hg, 1));
+  tg.setIndex(new THREE.BufferAttribute(idx, 1));
+  tg.computeVertexNormals();
+  const ortho = new THREE.TextureLoader().load(HJ.ortho.file);
+  ortho.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const terrainMat = new THREE.ShaderMaterial({
+    extensions: { derivatives: true },
+    uniforms: { map: { value: ortho }, uRelief: { value: 1 }, uSun: { value: new THREE.Vector3(0.5, 1.0, 0.35).normalize() } },
+    vertexShader: `
+      attribute float hgt; varying float vH; varying vec2 vUv; varying vec3 vN;
+      void main(){ vH = hgt; vUv = uv; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform float uRelief; uniform vec3 uSun;
+      varying float vH; varying vec2 vUv; varying vec3 vN;
+      vec3 ramp(float h){                       // same stops as the CSS legend: 0, 1, 4, 8, 15 m
+        vec3 c0 = vec3(.12,.31,.85), c1 = vec3(.10,.70,.75), c2 = vec3(.98,.83,.10), c3 = vec3(.98,.45,.10), c4 = vec3(.85,.12,.22);
+        if (h < 0.0) return mix(vec3(.05,.12,.45), c0, clamp(h + 1.0, 0.0, 1.0));
+        if (h < 1.0) return mix(c0, c1, h);
+        if (h < 4.0) return mix(c1, c2, (h - 1.0) / 3.0);
+        if (h < 8.0) return mix(c2, c3, (h - 4.0) / 4.0);
+        return mix(c3, c4, clamp((h - 8.0) / 7.0, 0.0, 1.0));
+      }
+      void main(){
+        float ndl = clamp(dot(normalize(vN), uSun), 0.0, 1.0);
+        bool inPhoto = vUv.x >= 0.0 && vUv.x <= 1.0 && vUv.y >= 0.0 && vUv.y <= 1.0;
+        vec3 photo = inPhoto ? texture2D(map, vUv).rgb : vec3(0.32);
+        vec3 rel = mix(ramp(vH), photo, inPhoto ? 0.18 : 0.0) * (0.42 + 0.58 * ndl);
+        vec3 col = mix(photo * (0.8 + 0.2 * ndl), rel, uRelief);
+        float f = vH * 2.0, w = fwidth(f);                                        // minor contour every 0.5 m
+        float minor = 1.0 - smoothstep(0.0, w * 1.1, abs(fract(f - 0.5) - 0.5));
+        float g = vH, w1 = fwidth(g);                                             // major contour every 1 m
+        float major = 1.0 - smoothstep(0.0, w1 * 1.8, abs(fract(g - 0.5) - 0.5));
+        col = mix(col, vec3(0.04), uRelief * max(minor * 0.45, major * 0.8));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const terrain = new THREE.Mesh(tg, terrainMat); scene.add(terrain);
+
+  // --- rest of the stadium (decimated photo scan) for context; cut out where the height grid is drawn
+  const clip = new THREE.Vector4(BX0 - PIV[0] + 0.3, BX1 - PIV[0] - 0.3, -(BY1 - PIV[1]) + 0.3, -(BY0 - PIV[1]) - 0.3);
+  const glbB64 = (await getJSON("estadio_glb.json")).glb_base64;    // GLB shipped as base64 JSON (host serves .json)
+  const bin = Uint8Array.from(atob(glbB64), (ch) => ch.charCodeAt(0)).buffer;
+  new THREE.GLTFLoader().parse(bin, "", (g) => {
+    g.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const map = o.material.map; if (map) map.encoding = THREE.sRGBEncoding;
+      const m = new THREE.MeshBasicMaterial({ map: map || null, color: map ? 0xffffff : 0x888888 });
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uClip = { value: clip };
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
+          .replace("#include <project_vertex>", "#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nuniform vec4 uClip;")
+          .replace("void main() {", "void main() {\nif (vWp.x > uClip.x && vWp.x < uClip.y && vWp.z > uClip.z && vWp.z < uClip.w) discard;");
+      };
+      o.material = m;
+    });
+    g.scene.position.set(-PIV[0], -FIELD, PIV[1]);           // glTF is already Y-up: (x, z, -y)
+    scene.add(g.scene); $("load").hidden = true;
+  }, () => { $("load").textContent = "No se pudo cargar el estadio."; });
+
+  // --- structure group, built around the pivot, moved per position
+  const struct = new THREE.Group(); scene.add(struct);
+  const L = (x, y, z) => W(x, y, z).sub(W(PIV[0], PIV[1], FIELD));   // pivot-local
+  const up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  function bar(list, radius, color, mkEnds) {
+    const geo = new THREE.CylinderGeometry(radius, radius, 1, 6, 1);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), list.length);
+    list.forEach((it, i) => {
+      const [a, b] = mkEnds(it); const d = b.clone().sub(a); const len = d.length();
+      q.setFromUnitVectors(up, d.normalize()); sc.set(1, len, 1);
+      m4.compose(a.clone().add(b).multiplyScalar(0.5), q, sc); mesh.setMatrixAt(i, m4);
+    });
+    struct.add(mesh); return mesh;
+  }
+  bar(D.columns, 0.06, 0x7fa8ff, (c) => [L(c.x, c.y, FIELD + c.bot), L(c.x, c.y, FIELD + c.top)]);
+  bar(D.ledgers, 0.035, 0xc9ccd2, (l) => [L(l[0], l[1], FIELD + l[4]), L(l[2], l[3], FIELD + l[4])]);
+  bar(D.celosias, 0.12, 0x22d46e, (l) => [L(l[0], l[1], FIELD + l[4]), L(l[2], l[3], FIELD + l[4])]);
+  bar(D.pr15, 0.3, 0xffd400, (p) => [L(p[0], p[1], FIELD), L(p[0], p[1], FIELD + D.pr15_top)]);
+  const deckMat = new THREE.LineBasicMaterial({ color: 0xffd400 });
+  [[D.deck[0], D.deck[1]], ...D.side_decks].forEach(([a, b]) => {
+    struct.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+      [L(a[0], a[1], FIELD + D.deck_top), L(b[0], b[1], FIELD + D.deck_top)]), deckMat));
+  });
+
+  // --- bases: marker on the real ground (outside the group: ground depends on the position)
+  const N = D.columns.length;
+  const disc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+  const gap = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.09, 1, 6),
+    new THREE.MeshBasicMaterial({ color: 0xff3340 }), N);
+  scene.add(disc, gap);
+  const COL = { field: new THREE.Color(0x2f6bff), stand: new THREE.Color(0xffb020), diff: new THREE.Color(0xff3340) };
+  const labels = new THREE.Group(); labels.visible = false; scene.add(labels);
+  function sprite(text) {
+    const c = document.createElement("canvas"); c.width = 128; c.height = 56;
+    const x = c.getContext("2d"); x.fillStyle = "rgba(14,16,19,.85)"; x.fillRect(0, 0, 128, 56);
+    x.fillStyle = "#fff"; x.font = "600 34px IBM Plex Sans, sans-serif"; x.textAlign = "center"; x.fillText(text, 64, 40);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+    s.scale.set(1.7, 0.75, 1); return s;
+  }
+  D.columns.forEach((c) => labels.add(sprite(c.id.slice(2))));
+  const modelBase = (c) => (c.base == null ? c.bot : c.base);
+
+  // stage pose: t in [0, 1] from position A to TOUCHME (shift + rotation about the pivot), plus an east-west nudge
+  function baseXY(c, t, lat) {
+    const a = ANG * t, dx = c.x - PIV[0], dy = c.y - PIV[1];
+    return [PIV[0] + Math.cos(a) * dx - Math.sin(a) * dy + SH[0] * t + lat, PIV[1] + Math.sin(a) * dx + Math.cos(a) * dy + SH[1] * t];
+  }
+  let THR = 1.0, T = 0, LAT = 0, state = [], picked = null;
+  function evaluate(t, lat) {                                // bases that differ more than THR, and mean |diff|
+    let n = 0, s = 0, m = 0;
+    for (const c of D.columns) {
+      const [x, y] = baseXY(c, t, lat), z = hAt(x, y);
+      if (z == null) { n++; continue; }
+      const d = Math.abs(z - modelBase(c)); if (d > THR) n++; s += d; m++;
+    }
+    return { n, mean: m ? s / m : Infinity };
+  }
+
+  function place(t, lat = LAT) {
+    T = Math.min(1, Math.max(0, t)); LAT = lat;
+    struct.position.copy(W(PIV[0] + SH[0] * T + LAT, PIV[1] + SH[1] * T, FIELD)); struct.rotation.y = ANG * T;
+    let nF = 0, nS = 0, nD = 0, sum = 0; state = [];
+    D.columns.forEach((c, i) => {
+      const [x, y] = baseXY(c, T, LAT), zr = hAt(x, y), z = zr == null ? 0 : zr;
+      const base = modelBase(c), diff = z - base, isStand = z >= 0.5, bad = zr == null || Math.abs(diff) > THR;
+      if (isStand) nS++; else nF++; if (bad) nD++; sum += Math.abs(diff);
+      m4.compose(W(x, y, FIELD + z + 0.06), q.identity(), sc.set(1, 1, 1)); disc.setMatrixAt(i, m4);
+      disc.setColorAt(i, bad ? COL.diff : isStand ? COL.stand : COL.field);
+      const lo = Math.min(z, c.bot), hi = Math.max(z, c.bot), len = Math.max(hi - lo, 0.001);
+      m4.compose(W(x, y, FIELD + (lo + hi) / 2), q.identity(), sc.set(1, Math.abs(c.bot - z) > 0.3 ? len : 0.001, 1));
+      gap.setMatrixAt(i, m4);
+      labels.children[i].position.copy(W(x, y, FIELD + z + 2.2));
+      state.push({ c, x, y, z, known: zr != null, base, diff });
+    });
+    disc.instanceMatrix.needsUpdate = true; disc.instanceColor.needsUpdate = true; gap.instanceMatrix.needsUpdate = true;
+    $("sField").textContent = nF; $("sStand").textContent = nS; $("sDiff").textContent = nD;
+    $("sMean").textContent = (sum / N).toFixed(2) + " m";
+    const nN = SH[1] * T, eE = SH[0] * T + LAT;
+    $("shift").textContent = `N ${nN >= 0 ? "+" : ""}${nN.toFixed(1)} m desde A`;
+    $("lshift").textContent = `${LAT >= 0 ? "+" : ""}${LAT.toFixed(1)} m ${LAT >= 0 ? "al este" : "al oeste"}`;
+    $("slider").value = Math.round(T * 100); $("lat").value = Math.round(LAT * 10);
+    const name = LAT === 0 && T === 0 ? "A · adelante" : LAT === 0 && T === 1 ? "TOUCHME · atrás" : LAT === 0 && T === 0.5 ? "medio"
+      : `N ${nN >= 0 ? "+" : ""}${nN.toFixed(1)} · E ${eE >= 0 ? "+" : ""}${eE.toFixed(1)} m`;
+    $("poschip").innerHTML = "Posición <b>" + name + "</b>";
+    document.querySelectorAll("#seg button").forEach((b) => b.setAttribute("aria-pressed", String(LAT === 0 && +b.dataset.t === T)));
+    drawFit();
+    if (picked != null) showCard(picked);
+  }
+
+  // --- fit map: every stage pose on a grid (N-S 0..1 in 40 steps, E-W -3..+3 m in 0.25 m), coloured by bases that differ
+  const FT = 41, FL = 25, fitN = new Int16Array(FT * FL), fitM = new Float32Array(FT * FL);
+  let best = { t: 0, lat: 0 };
+  function computeFit() {
+    let bi = 0;
+    for (let a = 0; a < FT; a++) for (let b = 0; b < FL; b++) {
+      const r = evaluate(a / (FT - 1), -3 + b * 0.25), k = a * FL + b; fitN[k] = r.n; fitM[k] = r.mean;
+      if (fitN[k] < fitN[bi] || (fitN[k] === fitN[bi] && fitM[k] < fitM[bi])) bi = k;
+    }
+    best = { t: Math.floor(bi / FL) / (FT - 1), lat: -3 + (bi % FL) * 0.25, n: fitN[bi], mean: fitM[bi] };
+  }
+  const fc = $("fit"), fx = fc.getContext("2d"), CW = fc.width / FL, CH = fc.height / FT;
+  function drawFit() {
+    let lo = Infinity, hi = -Infinity; for (const v of fitN) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    for (let a = 0; a < FT; a++) for (let b = 0; b < FL; b++) {
+      const v = (fitN[a * FL + b] - lo) / Math.max(1, hi - lo);
+      fx.fillStyle = `hsl(${(1 - v) * 125},70%,${44 + (1 - v) * 4}%)`;
+      fx.fillRect(b * CW, (FT - 1 - a) * CH, CW + 0.5, CH + 0.5);              // north (TOUCHME) at the top
+    }
+    const px = (lat) => ((lat + 3) / 0.25 + 0.5) * CW, py = (t) => (FT - 1 - t * (FT - 1) + 0.5) * CH;
+    fx.strokeStyle = "rgba(255,255,255,.55)"; fx.lineWidth = 1; fx.beginPath();
+    fx.moveTo(px(0), 0); fx.lineTo(px(0), fc.height); fx.stroke();                 // no east-west nudge
+    fx.font = "600 9px IBM Plex Mono, monospace"; fx.fillStyle = "#fff"; fx.textAlign = "left";
+    fx.fillText("TOUCHME", px(0) + 3, 10); fx.fillText("A", px(0) + 3, fc.height - 3);
+    fx.fillStyle = "#FFD400"; fx.font = "16px sans-serif"; fx.textAlign = "center"; fx.textBaseline = "middle";
+    fx.fillText("★", px(best.lat), py(best.t)); fx.textBaseline = "alphabetic";
+    fx.strokeStyle = "#fff"; fx.lineWidth = 2; fx.beginPath(); fx.arc(px(LAT), py(T), 5.5, 0, Math.PI * 2); fx.stroke();
+    const cur = evaluate(T, LAT);
+    $("fitTxt").innerHTML = `Mejor ajuste: <b>N ${(SH[1] * best.t).toFixed(1)} m · E ${(SH[0] * best.t + best.lat).toFixed(1)} m</b>` +
+      ` desde A, con <b>${best.n}</b> de ${N} bases que difieren &gt; ${THR.toFixed(1)} m (media ${best.mean.toFixed(2)} m).<br>` +
+      `Ahora: <b>${cur.n}</b> bases (media ${cur.mean.toFixed(2)} m).`;
+    document.querySelectorAll(".thrv").forEach((e) => (e.textContent = THR.toFixed(1)));
+  }
+  function fitPick(e) {
+    const r = fc.getBoundingClientRect(), b = Math.floor((e.clientX - r.left) / r.width * FL), a = FT - 1 - Math.floor((e.clientY - r.top) / r.height * FT);
+    place(Math.min(FT - 1, Math.max(0, a)) / (FT - 1), -3 + Math.min(FL - 1, Math.max(0, b)) * 0.25);
+  }
+  fc.addEventListener("click", fitPick);
+  $("goBest").onclick = () => place(best.t, best.lat);
+
+  // --- section along a base's scaffold line: real ground (scan) vs the model's base levels
+  const f2 = (v) => (v >= 0 ? "+" : "") + v.toFixed(2) + " m";
+  const lineOf = (c) => ({ side: c.id[0], line: c.id[2], idx: parseInt(c.id.slice(3), 10) });
+  function sectionSVG(sel) {
+    const s0 = state[sel], k0 = lineOf(s0.c);
+    const row = state.filter((s) => s.c.id[0] === k0.side && s.c.id[2] === k0.line).sort((u, v) => lineOf(u.c).idx - lineOf(v.c).idx);
+    const p0 = row[0], p1 = row[row.length - 1];
+    let ux = p1.x - p0.x, uy = p1.y - p0.y; const Lm = Math.hypot(ux, uy) || 1; ux /= Lm; uy /= Lm;
+    const a = -1.5, b = Lm + 1.5, pts = [];
+    for (let d = a; d <= b + 1e-6; d += 0.1) { const h = hAt(p0.x + ux * d, p0.y + uy * d); if (h != null) pts.push([d, h]); }
+    const it = row.map((s) => ({ s, d: (s.x - p0.x) * ux + (s.y - p0.y) * uy }));
+    const zs = pts.map((p) => p[1]).concat(it.map((i) => i.s.base), it.map((i) => i.s.z));
+    let lo = Math.min(...zs), hi = Math.max(...zs); const pad = Math.max(0.3, (hi - lo) * 0.12); lo -= pad; hi += pad;
+    const Wd = 340, Ht = 170, ml = 36, mr = 8, mt = 8, mb = 24;
+    const X = (d) => ml + (d - a) / (b - a) * (Wd - ml - mr), Y = (z) => mt + (hi - z) / (hi - lo) * (Ht - mt - mb);
+    const stepM = hi - lo > 6 ? 2 : hi - lo > 2.5 ? 1 : 0.5;
+    let g = "";
+    for (let z = Math.ceil(lo / stepM) * stepM; z <= hi; z += stepM)
+      g += `<line x1="${ml}" x2="${Wd - mr}" y1="${Y(z)}" y2="${Y(z)}" stroke="#2A2E36"/><text x="${ml - 4}" y="${Y(z) + 3}" text-anchor="end" fill="#9AA0AA" font-size="9" font-family="IBM Plex Mono,monospace">${z.toFixed(stepM < 1 ? 1 : 0)}</text>`;
+    const path = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+    const fill = path + ` L${X(pts[pts.length - 1][0]).toFixed(1)} ${Ht - mb} L${X(pts[0][0]).toFixed(1)} ${Ht - mb} Z`;
+    let marks = "";
+    for (const { s, d } of it) {
+      const bad = !s.known || Math.abs(s.diff) > THR, colr = bad ? "#FF3340" : "#EEF0F3", x = X(d), me = s === s0;
+      marks += `<line x1="${x}" x2="${x}" y1="${Y(s.z)}" y2="${Y(s.base)}" stroke="${colr}" stroke-width="${me ? 2.4 : 1.4}"/>` +
+        `<circle cx="${x}" cy="${Y(s.base)}" r="${me ? 4.5 : 3.2}" fill="#0E1013" stroke="${colr}" stroke-width="1.6"/>` +
+        `<circle cx="${x}" cy="${Y(s.z)}" r="${me ? 4 : 2.8}" fill="${s.z >= 0.5 ? "#FFB020" : "#2F6BFF"}"/>` +
+        `<text x="${x}" y="${Ht - 8}" text-anchor="middle" fill="${me ? "#FFD400" : "#9AA0AA"}" font-size="9" font-family="IBM Plex Mono,monospace">${lineOf(s.c).idx}</text>`;
+    }
+    return `<svg viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Corte de la línea ${k0.line}">${g}` +
+      `<path d="${fill}" fill="rgba(250,212,26,.14)"/><path d="${path}" fill="none" stroke="#FAD41A" stroke-width="1.6"/>${marks}</svg>`;
+  }
+
+  // --- cards: a base (heights + section of its line) or a probed terrain point
+  const card = $("card");
+  function closeCard() { card.hidden = true; picked = null; probe.visible = false; }
+  function showCard(i) {
+    const s = state[i]; picked = i; probe.visible = false;
+    const k = lineOf(s.c), side = k.side === "L" ? "ala izq." : "ala der.";
+    const bad = !s.known || Math.abs(s.diff) > THR;
+    card.innerHTML = `<h3>${s.c.id}<button type="button" aria-label="Cerrar" id="cx">×</button></h3>
+      <div class="kv"><span>terreno real (escaneo)</span><b>${s.known ? f2(s.z) + " " + accOf(s.z) : "fuera del escaneo"}</b></div>
+      <div class="kv"><span>base en el modelo</span><b>${f2(s.base)}</b></div>
+      <div class="kv ${bad ? "warn" : ""}"><span>diferencia (real − modelo)</span><b>${s.known ? f2(s.diff) : "—"}</b></div>
+      <div class="kv"><span>inicio del montante · cima</span><b>${f2(s.c.bot)} · ${f2(s.c.top)}</b></div>
+      <div class="sec"><div class="lbl">Corte por la línea ${k.line} · ${side} (escala vertical exagerada)</div>${sectionSVG(i)}</div>
+      <p class="note">Línea amarilla = terreno del escaneo. Punto = base sobre el terreno real, círculo = nivel de la base
+        en el modelo; rojo si difieren más de ${THR.toFixed(1)} m. Los escalones no se ven en el escaneo.</p>`;
+    card.hidden = false; $("cx").onclick = closeCard;
+  }
+  const probe = new THREE.Group(); probe.visible = false; scene.add(probe);
+  probe.add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffd400 })));
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2, 6), new THREE.MeshBasicMaterial({ color: 0xffd400 }));
+  stick.position.y = 1; probe.add(stick);
+  function showProbe(x, y) {
+    const z = hAt(x, y); if (z == null) return closeCard();
+    picked = null; probe.position.copy(W(x, y, FIELD + z)); probe.visible = true;
+    const [E, Nn] = toUTM(x, y);
+    card.innerHTML = `<h3>Punto<button type="button" aria-label="Cerrar" id="cx">×</button></h3>
+      <div class="kv"><span>terreno (escaneo)</span><b>${f2(z)} ${accOf(z)}</b></div>
+      <div class="kv"><span>UTM 19N</span><b>${E.toFixed(2)} E · ${Nn.toFixed(2)} N</b></div>
+      <p class="note">Altura sobre la cancha. ${z >= 0.5 ? "En gradas el escaneo suaviza los escalones (rampa)." : ""}</p>`;
+    card.hidden = false; $("cx").onclick = closeCard;
+  }
+  function rayTerrain(ray) {                                   // march the view ray down onto the height grid
+    const o = ray.ray.origin, d = ray.ray.direction, p = new THREE.Vector3();
+    let prev = 0;
+    for (let s = 0.25; s < 700; s += 0.25) {
+      p.copy(o).addScaledVector(d, s);
+      const h = hAt(p.x + PIV[0], -p.z + PIV[1]);
+      if (h != null && p.y <= h) {
+        let lo = prev, hi = s;
+        for (let k = 0; k < 14; k++) {
+          const mid = (lo + hi) / 2; p.copy(o).addScaledVector(d, mid);
+          const hm = hAt(p.x + PIV[0], -p.z + PIV[1]); if (hm != null && p.y <= hm) hi = mid; else lo = mid;
+        }
+        p.copy(o).addScaledVector(d, hi); return [p.x + PIV[0], -p.z + PIV[1]];
+      }
+      prev = s;
+    }
+    return null;
+  }
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let down = null;
+  renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; stopFly(); });
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(disc)[0];
+    if (hit) return showCard(hit.instanceId);
+    const g = rayTerrain(ray); if (!g) return closeCard();
+    let near = -1, dmin = 1.0;                                  // a tap within 1 m of a base picks the base (fingers)
+    state.forEach((s, i) => { const d = Math.hypot(s.x - g[0], s.y - g[1]); if (d < dmin) { dmin = d; near = i; } });
+    if (near >= 0) showCard(near); else showProbe(g[0], g[1]);
+  });
+
+  // --- views, mode and fly-over
+  const centre = () => W(PIV[0] + SH[0] * T + LAT, PIV[1] + SH[1] * T, FIELD + 6);
+  function view(kind) {
+    stopFly(); const c = centre();
+    const k = innerWidth < innerHeight ? 1.45 : 1;   // portrait: step back as well
+    const pos = { air: [0, 95, 95], front: [0, 6, 55], L: [-10, 18, 34], R: [10, 18, 34] }[kind].map((v, i) => i === 1 && kind === "front" ? v : v * k);
+    const tgt = kind === "L" ? c.clone().add(new THREE.Vector3(-27, -3, -3)) : kind === "R" ? c.clone().add(new THREE.Vector3(27, -3, -3)) : c;
+    camera.position.copy(tgt.clone().add(new THREE.Vector3(...pos))); controls.target.copy(tgt); controls.update();
+  }
+  let flying = false, ft = 0;
+  function stopFly() { flying = false; $("fly").setAttribute("aria-pressed", "false"); $("fly").textContent = "▶ Sobrevolar"; }
+  $("fly").onclick = () => {
+    flying = !flying; $("fly").setAttribute("aria-pressed", String(flying));
+    $("fly").textContent = flying ? "❚❚ Pausa" : "▶ Sobrevolar";
+  };
+  document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => view(b.dataset.view)));
+  document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => place(+b.dataset.t, 0)));
+  document.querySelectorAll("#mode button").forEach((b) => (b.onclick = () => {
+    terrainMat.uniforms.uRelief.value = +b.dataset.mode; $("hleg").hidden = b.dataset.mode === "0";
+    document.querySelectorAll("#mode button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+  $("slider").oninput = (e) => place(e.target.value / 100);
+  $("lat").oninput = (e) => place(T, e.target.value / 10);
+  $("thr").onchange = (e) => { THR = +e.target.value; computeFit(); place(T, LAT); };
+  $("ids").onclick = () => { labels.visible = !labels.visible; $("ids").setAttribute("aria-pressed", String(labels.visible)); };
+
+  computeFit(); place(0, 0); view("air");
+  window.__fp = { hAt, baseXY, evaluate, D, state: () => state };      // for checks from the console
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (function loop() {
+    requestAnimationFrame(loop);
+    if (flying && !reduce) {
+      ft += 0.0022; const c = centre();
+      camera.position.set(c.x + Math.sin(ft) * 75, c.y + 32 + Math.sin(ft * 2) * 8, c.z + Math.cos(ft) * 75);
+      controls.target.copy(c);
+    }
+    controls.update(); renderer.render(scene, camera);
+  })();
+})();
+</script>
