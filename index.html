@@ -193,7 +193,9 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
   const NO = HJ.canopy ? HJ.canopy.no_data : -32768;
   const CU = HJ.canopy && HJ.canopy.under_cm_b64 ? dec16(HJ.canopy.under_cm_b64) : null;
   const CT = HJ.canopy && HJ.canopy.top_cm_b64 ? dec16(HJ.canopy.top_cm_b64) : null;
-  function canopyAt(x, y, r = 0.4) {                       // lowest canopy underside (m) within r of the point, or null
+  // lowest canopy underside (m) within r of the point, or null. r = 0: the grid node at the column itself (a clash,
+  // matches the Step 18c footprint check); r = 0.4: a canopy edge close by (verify on site)
+  function canopyAt(x, y, r = 0) {
     if (!CU) return null;
     const ic = Math.round((x - BX0) / RES), jc = Math.round((y - BY0) / RES), n = Math.ceil(r / RES);
     let best = null;
@@ -394,7 +396,7 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
     D.columns.forEach((c, i) => {
       const [x, y] = baseXY(c, T, LAT), zr = hAt(x, y), z = zr == null ? 0 : zr;
       const base = modelBase(c), diff = z - base, isStand = z >= 0.5, bad = zr == null || Math.abs(diff) > THR;
-      const cu = canopyAt(x, y), clash = cu !== null && c.top > cu;
+      const cu = canopyAt(x, y), clash = cu !== null && c.top > cu, near = cu === null ? canopyAt(x, y, 0.4) : null;
       if (isStand) nS++; else nF++; if (bad) nD++; if (clash) nC++; sum += Math.abs(diff);
       m4.compose(W(x, y, FIELD + z + 0.06), q.identity(), sc.set(1, 1, 1)); disc.setMatrixAt(i, m4);
       disc.setColorAt(i, clash ? COL.clash : bad ? COL.diff : isStand ? COL.stand : COL.field);
@@ -402,7 +404,7 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
       m4.compose(W(x, y, FIELD + (lo + hi) / 2), q.identity(), sc.set(1, Math.abs(c.bot - z) > 0.3 ? len : 0.001, 1));
       gap.setMatrixAt(i, m4);
       labels.children[i].position.copy(W(x, y, FIELD + z + 2.2));
-      state.push({ c, x, y, z, known: zr != null, base, diff, cu, clash });
+      state.push({ c, x, y, z, known: zr != null, base, diff, cu, clash, near });
     });
     $("sClash").textContent = nC;
     disc.instanceMatrix.needsUpdate = true; disc.instanceColor.needsUpdate = true; gap.instanceMatrix.needsUpdate = true;
@@ -507,6 +509,7 @@ select{font:500 12px var(--mono);color:var(--fg);background:#1B1F26;border:1px s
       <div class="kv"><span>inicio del montante · cima</span><b>${f2(s.c.bot)} · ${f2(s.c.top)}</b></div>
       ${s.cu !== null ? `<div class="kv ${s.clash ? "warn" : ""}"><span>techo / marquesina encima</span><b>${f2(s.cu)}${s.clash
         ? ` · choca ${(s.c.top - s.cu).toFixed(2)} m` : ` · libre ${(s.cu - s.c.top).toFixed(2)} m`}</b></div>` : ""}
+      ${s.near !== null ? `<div class="kv"><span>borde de techo a menos de 0.4 m</span><b>techo ${f2(s.near)} · verificar en obra</b></div>` : ""}
       <div class="sec"><div class="lbl">Corte por la línea ${k.line} · ${side} (escala vertical exagerada)</div>${sectionSVG(i)}</div>
       <p class="note">Línea amarilla = terreno del escaneo. Punto = base sobre el terreno real, círculo = nivel de la base
         en el modelo; rojo si difieren más de ${THR.toFixed(1)} m. Los escalones no se ven en el escaneo.</p>`;
