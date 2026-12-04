@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saflock Base Loads</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: a rigger's work sheet, same family as the Festival Rig Lab.
+   IDEA: the base plan a scaffold crew chalks on the ground - every foot of the wing with what it carries.
+   PICTURE: plan of the wing seen from above, audience at the bottom; each base a circle sized by its load.
+   COLOUR/TYPE: steel greys, one blue accent, verdict colours only for the check; Archivo + IBM Plex.
+   LAYOUT: plan left, the picked standard from base to top right, all bases table below. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f3f4f2,#15181c);--sheet:light-dark(#fbfbfa,#1c2026);--ink:light-dark(#1d2126,#e9ecef);--mid:light-dark(#5d6570,#9aa3ad);
+ --faint:light-dark(#c9cdd1,#4a525c);--line:light-dark(#e1e4e2,#2b3138);--steel:light-dark(#3c434c,#aab2bc);--accent:light-dark(#1f5fa8,#6aa5ec);
+ --ok:light-dark(#1e7f4e,#5ccb8c);--warn:light-dark(#c2620f,#f0a24f);--bad:light-dark(#b8322a,#ff7d72);--norate:light-dark(#7a4fb5,#b591f0);
+ --ten:light-dark(#2c7fb8,#6fb4e6);--okbg:light-dark(#e2f2e8,#173326);--warnbg:light-dark(#fbeedd,#3a2a17);--badbg:light-dark(#f8e1df,#3d1d1b);
+ --display:"Archivo",system-ui,sans-serif;--text:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--text);overflow-x:clip}
+.wrap{max-width:1500px;margin:0 auto;padding:14px max(16px,3vw) 40px;display:flex;flex-direction:column;gap:14px}
+h1{font:800 clamp(24px,3vw,32px)/1.08 var(--display);margin:0;text-wrap:balance}
+.sub{color:var(--mid);font-size:14px;margin-top:4px}
+.banner{background:var(--warnbg);border-left:4px solid var(--warn);padding:9px 12px;border-radius:6px;font-size:14px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--faint);border-radius:8px;overflow:hidden}
+.seg button{font:600 14px var(--text);background:var(--sheet);color:var(--ink);border:0;padding:0 14px;min-height:44px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--faint)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.seg button:focus-visible,tr:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.lab{font:600 12px var(--mono);color:var(--mid);margin-right:6px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi{background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font:800 22px/1.1 var(--display);white-space:nowrap}.kpi span{color:var(--mid);font-size:13px}
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){.main{grid-template-columns:1fr}}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:12px}
+.card h2{font:800 17px/1.2 var(--display);margin:0 0 8px}
+.fig{position:relative;aspect-ratio:2.1/1;min-height:300px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.l3{position:absolute;transform:translate(-50%,-100%);padding:1px 4px;border-radius:3px;background:var(--sheet);color:var(--ink);white-space:nowrap;border:1px solid var(--line)}
+.l3.up{color:var(--ten)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mid);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.col{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.row{display:grid;grid-template-columns:88px minmax(0,1fr) 62px;gap:8px;align-items:center}
+.bar{position:relative;height:14px;background:var(--line);border-radius:3px}
+.bar>i{position:absolute;top:0;bottom:0;left:0;border-radius:3px}
+.bar>u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.n{text-align:right;font-family:var(--mono);white-space:nowrap}
+.mute{color:var(--mid)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:600 12px var(--mono);color:var(--mid);text-align:left;border-bottom:1px solid var(--faint);padding:6px}
+td{border-bottom:1px solid var(--line);padding:6px}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--line)}
+.scroll{overflow-x:auto}
+.pill{font:600 12px var(--mono);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}
+.pill.nr{color:var(--norate);border:1px solid var(--norate)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mid)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body><div class="wrap">
+<header><h1>Saflock wings: what every base carries</h1>
+<div class="sub">Festival Presidente · plan of each wing seen from above, audience at the bottom · click a base to see its standard from the base up</div></header>
+<div class="banner"><b>Pre-check, not an engineering approval.</b> Software result against the SafLock manual (ORN 2203 Rev.F) for the head rigger and a structural engineer to review. Wind, rosette and clamp capacities are not calculated. Nothing here authorises a build or a lift.</div>
+<div class="ctrl">
+ <span><span class="lab">View</span><span class="seg" id="view"><button data-v="plan">Plan</button><button data-v="3d">3D</button></span></span>
+ <span><span class="lab">Wing</span><span class="seg" id="side"><button data-v="L">Left</button><button data-v="R">Right</button></span></span>
+ <span><span class="lab">Hung loads</span><span class="seg" id="dyn"><button data-v="x12">×1.2</button><button data-v="static">static</button></span></span>
+ <span><span class="lab">IBC ballast</span><span class="seg" id="bal"><button data-v="empty">empty</button><button data-v="full">full</button></span></span>
+ <span><span class="lab">Colour</span><span class="seg" id="colour"><button data-v="std">standard check</button><button data-v="base">base load</button></span></span>
+</div>
+<div class="kpis" id="kpis"><div class="kpi"><b>…</b><span>loading data</span></div></div>
+<div class="main">
+ <div class="card"><h2 id="planTitle">Plan</h2><div class="fig" id="fig"><svg id="plan" role="img" aria-label="Plan of the wing with each standard base and its load"></svg></div>
+  <div class="fig" id="fig3" hidden style="aspect-ratio:1.5/1;border-radius:6px;overflow:hidden;background:var(--bg)"><canvas id="c3" aria-label="3D view of the wing scaffold with base loads"></canvas><div id="lab3" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;font:600 11px var(--mono)"></div><div id="msg3" class="mute" style="position:absolute;left:10px;bottom:8px;font-size:12px">drag to orbit · scroll to zoom · right-drag to pan · click a base</div></div>
+  <div class="legend"><span><i style="background:var(--ok)"></i>under 0.8 of the limit</span><span><i style="background:var(--warn)"></i>0.8–1.0</span><span><i style="background:var(--bad)"></i>over the limit</span><span><i style="background:var(--norate)"></i>no manual value (over 2 m unbraced)</span><span><i style="background:var(--ten)"></i>base lifts</span><span>circle size = base load · dashed = no base · ◇ = jack over 0.36 m · thick line = loaded celosía</span></div></div>
+ <div class="card"><h2 id="pickTitle">Pick a base</h2><div id="pick" class="col mute">Click a circle on the plan or a row in the table.</div></div>
+</div>
+<div class="card"><h2>All bases, heaviest first</h2><div class="scroll"><table class="stack"><thead><tr><th>Standard</th><th>Row</th><th class="n">Base height</th><th class="n">Base kN</th><th class="n">Jack ext.</th><th>Standard check</th><th>Comes in from</th></tr></thead><tbody id="tbody"></tbody></table></div></div>
+<p class="mute" id="foot" style="font-size:13px"></p>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const st = {view: "plan", side: "L", dyn: "x12", bal: "empty", colour: "std", pick: null};
+let D = [], META = {};
+const rows = ["front", "row 2", "row 3", "row 4", "row 5"];
+const rowName = p => p < -0.5 ? "outrigger" : (rows[Math.round(p / 2.438)] || `p ${p}`);
+const cls = r => r == null ? "nr" : r > 1 ? "bad" : r > .8 ? "warn" : "ok";
+const cvar = c => ({ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", nr: "var(--norate)"}[c]);
+function caseKey() { return `${st.dyn}_${st.bal}`; }
+function stds() { return D.filter(r => r.t === "std" && r.side === st.side && r.case === caseKey()); }
+function fill(r) {
+  if (r.base != null && r.base < 0) return "var(--ten)";
+  if (st.colour === "base") { const q = (r.base ?? 0) / META.jack; return q > .8 ? "var(--bad)" : q > .5 ? "var(--warn)" : "var(--ok)"; }
+  if (r.norate) return "var(--norate)";
+  return cvar(cls(r.worst));
+}
+function draw() {
+  const s = $("plan"), W = s.clientWidth, H = s.clientHeight;
+  if (!W || !H) return;
+  const S = stds(), mir = st.side === "R";
+  const A0 = -16.9, A1 = 12.2, P0 = -2.5, P1 = 10.6;
+  const k = Math.min((W - 20) / (A1 - A0), (H - 30) / (P1 - P0));
+  const X = a => 10 + ((mir ? A1 - a : a - A0)) * k, Y = p => H - 22 - (p - P0) * k;
+  const out = [];
+  out.push(`<line x1="${X(A0)}" x2="${X(A1)}" y1="${Y(-2.15)}" y2="${Y(-2.15)}" stroke="var(--faint)" stroke-dasharray="4 4"/>`,
+    `<text x="${(X(A0) + X(A1)) / 2}" y="${Y(-2.15) + 15}" text-anchor="middle" font-size="11" fill="var(--mid)">audience ↓</text>`);
+  for (const c of D.filter(r => r.t === "celosia" && r.side === st.side))
+    out.push(`<line x1="${X(c.a0)}" y1="${Y(c.p0)}" x2="${X(c.a1)}" y2="${Y(c.p1)}" stroke="${cvar(cls(c.ratio))}" stroke-width="${c.ratio > 1 ? 5 : 3}" stroke-linecap="round" opacity=".75"><title>celosía z ${c.z} · ${c.ratio}× its bending limit</title></line>`);
+  const hs = D.filter(r => r.t === "hoist" && r.side === st.side);
+  for (const h of hs) {
+    if (h.kind !== "subs") out.push(`<line x1="${X(h.a)}" x2="${X(h.a)}" y1="${Y(-1.52)}" y2="${Y(3.15)}" stroke="var(--steel)" stroke-width="1" opacity=".45"/>`);
+    out.push(`<rect x="${X(h.a) - 3}" y="${Y(h.p) - 3}" width="6" height="6" fill="var(--steel)"><title>${esc(h.id)} · ${esc(h.kind)} · ${h.kg} kg incl. motor</title></rect>`);
+  }
+  for (const h of hs) out.push(`<text x="${X(h.a)}" y="${Y(h.p) + (h.kind === "ELX" ? 13 : -6)}" text-anchor="middle" font-size="9" fill="var(--mid)">${esc(h.id)}</text>`);
+  const big = Math.max(...S.map(r => Math.abs(r.base ?? 0)), 1);
+  for (const r of S) {
+    const x = X(r.a), y = Y(r.p), on = st.pick && st.pick.a === r.a && st.pick.p === r.p;
+    if (r.base == null) { out.push(`<rect x="${x - 7}" y="${y - 7}" width="14" height="14" fill="none" stroke="var(--mid)" stroke-dasharray="3 2" data-a="${r.a}" data-p="${r.p}" style="cursor:pointer"><title>no base: standard starts at ${r.bottom} m</title></rect>`); continue; }
+    const rad = 4 + 13 * Math.sqrt(Math.abs(r.base) / big);
+    out.push(`<circle cx="${x}" cy="${y}" r="${rad}" fill="${fill(r)}" stroke="${on ? "var(--ink)" : "var(--sheet)"}" stroke-width="${on ? 3 : 1.5}" data-a="${r.a}" data-p="${r.p}" style="cursor:pointer"><title>${r.base} kN at the base</title></circle>`);
+    if (r.jack_ext > .36) out.push(`<rect x="${x + rad - 2}" y="${y - rad - 6}" width="8" height="8" transform="rotate(45 ${x + rad + 2} ${y - rad - 2})" fill="var(--warn)"/>`);
+    out.push(`<text x="${x}" y="${y + rad + 11}" text-anchor="middle" font-size="10" font-weight="600" fill="${r.base < 0 ? "var(--ten)" : "var(--ink)"}">${r.base < 0 ? "↑" : ""}${Math.abs(r.base).toFixed(1)}</text>`);
+  }
+  s.innerHTML = out.join("");
+}
+const fig = new ResizeObserver(draw); fig.observe($("fig"));
+$("plan").addEventListener("click", e => { const t = e.target.closest("[data-a]"); if (t) pick(+t.dataset.a, +t.dataset.p); });
+function pick(a, p) { st.pick = {a, p}; showPick(); draw(); if (V) V.mark(); }
+function worstPick() {
+  const w = stds().filter(r => r.base != null).sort((x, y) => (y.worst ?? 0) - (x.worst ?? 0))[0];
+  st.pick = w ? {a: w.a, p: w.p} : null;
+}
+function showPick() {
+  let r = st.pick && stds().find(x => x.a === st.pick.a && x.p === st.pick.p);
+  if (!r) { worstPick(); r = st.pick && stds().find(x => x.a === st.pick.a && x.p === st.pick.p); }
+  if (!r) return;
+  $("pickTitle").textContent = `Standard a ${r.a > 0 ? "+" : ""}${r.a} · ${rowName(r.p)}`;
+  const mx = Math.max(...r.segs.map(g => Math.max(Math.abs(g[2]), g[3] || 0)), 1);
+  const segs = r.segs.filter(g => g[1] <= r.top + .01).slice().reverse().map(g => {
+    const [za, zb, N, al, ra, pin, La, Lp, spl] = g, ten = N < -.05;
+    const c = ten ? (pin > 1 ? "var(--bad)" : "var(--ten)") : (N > .5 && al == null ? "var(--norate)" : cvar(cls(ra)));
+    const why = ten ? (spl ? `tension at a splice · pin ${META.pin} kN` : "tension") : (al ? `limit ${al} kN (unbraced ${Math.max(La ?? 0, Lp ?? 0)} m)` : (N > .5 ? `no manual value (unbraced ${La ?? "–"} / ${Lp ?? "–"} m)` : ""));
+    return `<div class="row" title="${esc(why)}"><span class="n">${za.toFixed(2)}–${zb.toFixed(2)} m</span><span class="bar"><i style="width:${Math.min(100, Math.abs(N) / mx * 100)}%;background:${c}"></i>${al ? `<u style="left:${al / mx * 100}%"></u>` : ""}</span><span class="n">${ten ? "−" : ""}${Math.abs(N).toFixed(1)}${spl ? "*" : ""}</span></div>`;
+  }).join("");
+  const feed = r.feed.map(f => `<li>z ${f[0]} · ${f[1] < 0 ? "pulls up " : ""}${Math.abs(f[1]).toFixed(1)} kN from the celosía carrying ${esc(f[2])} <span class="pill ${cls(f[3])}">${f[3]}×</span></li>`).join("");
+  const verdict = r.norate ? `<span class="pill nr">no manual value</span>` : (r.worst != null ? `<span class="pill ${cls(r.worst)}">${r.worst}× its limit</span>` : "");
+  $("pick").className = "col";
+  $("pick").innerHTML = `<div style="font-size:14px;margin-bottom:6px">${r.base == null ? `<b>No base</b>: starts at ${r.bottom} m and hands its load to the bracing.` : `Base <b>${r.base} kN</b> at ${r.bottom} m${r.jack_ext != null ? ` · jack out ${r.jack_ext} m${r.jack_ext > .36 ? ` <span class="pill warn">over 0.36 m</span>` : ""}` : ""}`} ${verdict}${r.pin ? ` <span class="pill ${r.pin > 1 ? "bad" : "warn"}">splice ${r.pin}×</span>` : ""}</div>
+   <div class="mute" style="margin-bottom:4px">Force in each piece of the standard, top first (kN; black tick = manual limit; * = splice)</div>${segs}
+   <div style="margin-top:10px"><b>Comes in from</b><ul style="margin:4px 0 0 18px;padding:0">${feed || "<li class=mute>self-weight and bracing only</li>"}</ul></div>
+   <div class="mute" style="margin-top:6px">Pieces: ${esc(r.pieces.join(" + "))}</div>`;
+}
+function table() {
+  const S = stds().filter(r => r.base != null).sort((x, y) => y.base - x.base);
+  $("tbody").innerHTML = S.map(r => `<tr tabindex="0" data-a="${r.a}" data-p="${r.p}"><td>a ${r.a > 0 ? "+" : ""}${r.a}</td><td>${rowName(r.p)}</td><td class="n">${r.bottom.toFixed(2)} m</td><td class="n"><b style="color:${r.base < 0 ? "var(--ten)" : "inherit"}">${r.base < 0 ? "↑ " : ""}${Math.abs(r.base).toFixed(1)}</b></td><td class="n">${r.jack_ext != null ? r.jack_ext.toFixed(2) + " m" : "–"}</td><td>${r.norate ? `<span class="pill nr">no manual value</span>` : (r.worst != null ? `<span class="pill ${cls(r.worst)}">${r.worst}×</span>` : "")}${r.pin ? ` <span class="pill ${r.pin > 1 ? "bad" : "warn"}">splice ${r.pin}×</span>` : ""}</td><td class="mute">${esc([...new Set(r.feed.map(f => f[2]))].join(" · "))}</td></tr>`).join("");
+}
+$("tbody").addEventListener("click", e => { const t = e.target.closest("tr"); if (t) pick(+t.dataset.a, +t.dataset.p); });
+$("tbody").addEventListener("keydown", e => { const t = e.target.closest("tr"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(+t.dataset.a, +t.dataset.p); } });
+function kpis() {
+  const S = stds(), B = S.filter(r => r.base != null), tot = D.find(r => r.t === "total" && r.side === st.side);
+  const sum = B.reduce((a, r) => a + r.base, 0), up = B.filter(r => r.base < 0), over = S.filter(r => r.worst > 1).length;
+  const k = [[`${sum.toFixed(0)} kN`, `on the ${B.length} bases (${(sum / 9.80665).toFixed(1)} t)`],
+    [`${Math.max(...B.map(r => r.base)).toFixed(1)} kN`, `heaviest base · jack limit ${META.jack} kN`],
+    [`${up.length}`, up.length ? `bases lift (worst ${Math.min(...up.map(r => r.base)).toFixed(1)} kN)` : "bases lift"],
+    [`${over}`, "standards over their limit"],
+    [`${(tot.hung_kg / 1000).toFixed(1)} t`, `hung on this wing (${META.motor_kg} kg motors incl.)`]];
+  $("kpis").innerHTML = k.map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+}
+function render() {
+  if (!st.pick) worstPick();
+  for (const g of ["view", "side", "dyn", "bal", "colour"]) for (const b of $(g).children) b.setAttribute("aria-pressed", b.dataset.v === st[g]);
+  $("fig").hidden = st.view !== "plan"; $("fig3").hidden = st.view !== "3d";
+  $("planTitle").textContent = `${st.side === "L" ? "Left" : "Right"} wing · ${st.view === "3d" ? "3D" : "plan"} · ${st.dyn === "x12" ? "hung loads ×1.2" : "static"} · ballast ${st.bal}`;
+  kpis(); table(); draw(); showPick();
+  if (st.view === "3d") three3d();
+}
+for (const g of ["view", "side", "dyn", "bal", "colour"]) $(g).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st[g] = b.dataset.v; if (g === "side") st.pick = null; render(); });
+
+// ---------------- 3D view (three.js r128, loaded only when 3D is chosen) ----------------
+let V = null, loading = null;
+const probe = document.createElement("span");
+function css(v) {   // resolve a theme variable (light-dark()) to the rgb() the browser actually uses
+  if (!probe.isConnected) { probe.style.display = "none"; document.body.appendChild(probe); }
+  probe.style.color = `var(${v})`;
+  return getComputedStyle(probe).color || "#888";
+}
+function loadThree() {
+  if (window.THREE && THREE.OrbitControls) return Promise.resolve();
+  if (loading) return loading;
+  const add = src => new Promise((ok, no) => { const e = document.createElement("script"); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+  $("msg3").textContent = "loading 3D…";
+  loading = add("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js")
+    .then(() => add("https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"))
+    .then(() => { $("msg3").textContent = "drag to orbit · scroll to zoom · right-drag to pan · click a base"; });
+  return loading;
+}
+function colourOfSeg(g) {
+  const [za, zb, N, al, ra, pin] = g;
+  if (N < -.05) return pin > 1 ? css("--bad") : css("--ten");
+  if (N > .5 && al == null) return css("--norate");
+  return cvar(cls(ra)).replace(/var\((--[a-z]+)\)/, (m, v) => css(v));
+}
+function three3d() {
+  loadThree().then(() => {
+    if (!V) V = makeViewer();
+    V.build();
+  }).catch(() => { $("msg3").textContent = "3D library did not load"; });
+}
+function makeViewer() {
+  const cv = $("c3"), box = $("fig3");
+  const R = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true});
+  R.setPixelRatio(Math.min(2, devicePixelRatio));
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(38, 1.5, .1, 400);
+  const ctl = new THREE.OrbitControls(cam, cv);
+  ctl.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, .95));
+  const sun = new THREE.DirectionalLight(0xffffff, .55); sun.position.set(-20, 40, -30); scene.add(sun);
+  let group = null, discs = [], labels = [], built = "";
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  const X = (a) => st.side === "R" ? -a : a;          // R mirrored: seen from the audience, like the plan
+  function cyl(p0, p1, r, col) {
+    const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1), d = b.clone().sub(a), L = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 6), new THREE.MeshLambertMaterial({color: col}));
+    m.position.copy(a.clone().add(b).multiplyScalar(.5));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    return m;
+  }
+  function build() {
+    const key = `${st.side}|${caseKey()}|${st.colour}|${document.documentElement.dataset.theme || ""}`;
+    if (key === built) { mark(); return; }
+    const first = !built;
+    built = key;
+    if (group) scene.remove(group);
+    group = new THREE.Group(); scene.add(group); discs = [];
+    const S = stds();
+    // ground
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 18), new THREE.MeshLambertMaterial({color: css("--line"), transparent: true, opacity: .55}));
+    g.rotation.x = -Math.PI / 2; g.position.set(X(-2.5), -.02, 4.5); group.add(g);
+    // members: ledgers / diagonals faint lines; celosias as tubes coloured by their check
+    const pos = [];
+    for (const m of D.filter(r => r.t === "m" && r.side === st.side && r.k !== "c")) {
+      const q = m.g; pos.push(X(q[0]), q[2], q[1], X(q[3]), q[5], q[4]);
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color: css("--faint"), transparent: true, opacity: .7})));
+    const cel = D.filter(r => r.t === "celosia" && r.side === st.side);
+    for (const m of D.filter(r => r.t === "m" && r.side === st.side && r.k === "c")) {
+      const q = m.g, c = cel.find(c => Math.abs(c.z - q[2]) < .06 && Math.abs(c.a0 - Math.min(q[0], q[3])) < .05 && Math.abs(c.p0 - Math.min(q[1], q[4])) < .05);
+      const col = c ? cvar(cls(c.ratio)).replace(/var\((--[a-z]+)\)/, (mm, v) => css(v)) : css("--steel");
+      group.add(cyl([X(q[0]), q[2] + .25, q[1]], [X(q[3]), q[5] + .25, q[4]], c ? .09 : .05, col));
+    }
+    // standards, piece by piece in their check colour
+    for (const r of S) for (const sg of r.segs) {
+      if (sg[1] - sg[0] < .01) continue;
+      group.add(cyl([X(r.a), sg[0], r.p], [X(r.a), sg[1], r.p], .045, colourOfSeg(sg)));
+    }
+    // H-beams and hoists
+    for (const h of D.filter(r => r.t === "hoist" && r.side === st.side)) {
+      const z = h.z;
+      if (h.beam === "p") group.add(cyl([X(h.a), z, -1.52], [X(h.a), z, 3.37], .07, css("--steel")));
+      else group.add(cyl([X(8.23), z, h.bpos], [X(11.28), z, h.bpos], .07, css("--steel")));
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(.28, .4, .28), new THREE.MeshLambertMaterial({color: css("--accent")}));
+      hb.position.set(X(h.a), z - .45, h.p); group.add(hb);
+    }
+    // bases: discs sized by load
+    const big = Math.max(...S.map(r => Math.abs(r.base ?? 0)), 1);
+    for (const r of S) {
+      if (r.base == null) continue;
+      const rad = .18 + .55 * Math.sqrt(Math.abs(r.base) / big);
+      const col = fill(r).replace(/var\((--[a-z]+)\)/, (m, v) => css(v));
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, .12, 24), new THREE.MeshLambertMaterial({color: col}));
+      d.position.set(X(r.a), r.bottom - .06, r.p); d.userData = {a: r.a, p: r.p}; group.add(d); discs.push(d);
+    }
+    // labels
+    $("lab3").innerHTML = S.filter(r => r.base != null).map((r, i) => `<span class="l3${r.base < 0 ? " up" : ""}" data-i="${i}">${r.base < 0 ? "↑" : ""}${Math.abs(r.base).toFixed(1)}</span>`).join("");
+    labels = S.filter(r => r.base != null).map((r, i) => ({v: new THREE.Vector3(X(r.a), r.bottom + .35, r.p), el: $("lab3").children[i], r}));
+    if (first) { cam.position.set(X(-2.5) - 22, 21, -44); ctl.target.set(X(-2.5), 9, 4.5); ctl.update(); }
+    mark();
+  }
+  function mark() {
+    for (const d of discs) {
+      const on = st.pick && d.userData.a === st.pick.a && d.userData.p === st.pick.p;
+      d.scale.set(1, on ? 3 : 1, 1);
+      d.material.emissive && d.material.emissive.set(on ? 0x333333 : 0x000000);
+    }
+  }
+  function size() {
+    const w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  const ro3 = new ResizeObserver(size); ro3.observe(box);
+  cv.addEventListener("click", e => {
+    const b = cv.getBoundingClientRect();
+    mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
+    ray.setFromCamera(mouse, cam);
+    const hit = ray.intersectObjects(discs)[0];
+    if (hit) pick(hit.object.userData.a, hit.object.userData.p);
+  });
+  (function loop() {
+    requestAnimationFrame(loop);
+    if (box.hidden) return;
+    ctl.update(); R.render(scene, cam);
+    const w = box.clientWidth, h = box.clientHeight, v = new THREE.Vector3();
+    for (const L of labels) {
+      v.copy(L.v).project(cam);
+      const vis = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      L.el.style.display = vis ? "" : "none";
+      if (vis) { L.el.style.left = `${(v.x + 1) / 2 * w}px`; L.el.style.top = `${(1 - v.y) / 2 * h}px`; }
+    }
+  })();
+  size();
+  return {build, mark};
+}
+fetch("data.json").then(r => r.json()).then(j => {
+  D = j; META = D.find(r => r.t === "meta");
+  $("foot").textContent = `${META.note} Manual: ${META.manual}. Motors ${META.motor_kg} kg each; ballast full = ${META.ballast_kg} kg water per IBC.`;
+  render();
+}).catch(() => { $("kpis").innerHTML = `<div class="kpi"><b>–</b><span>data.json did not load</span></div>`; });
+}
+</script></body></html>
