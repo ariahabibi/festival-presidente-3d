@@ -69,6 +69,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--line)}
  <span><span class="lab">Wing</span><span class="seg" id="side"><button data-v="L">Left</button><button data-v="R">Right</button></span></span>
  <span><span class="lab">Hung loads</span><span class="seg" id="dyn"><button data-v="x12">×1.2</button><button data-v="static">static</button></span></span>
  <span><span class="lab">IBC ballast</span><span class="seg" id="bal"><button data-v="empty">empty</button><button data-v="full">full</button></span></span>
+ <span><span class="lab">Show</span><span class="seg" id="focus"><button data-v="all">everything</button><button data-v="celosia">celosías at risk</button></span></span>
  <span><span class="lab">Colour</span><span class="seg" id="colour"><button data-v="std">standard check</button><button data-v="base">base load</button></span></span>
 </div>
 <div class="kpis" id="kpis"><div class="kpi"><b>…</b><span>loading data</span></div></div>
@@ -78,6 +79,9 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--line)}
   <div class="legend"><span><i style="background:var(--ok)"></i>under 0.8 of the limit</span><span><i style="background:var(--warn)"></i>0.8–1.0</span><span><i style="background:var(--bad)"></i>over the limit</span><span><i style="background:var(--norate)"></i>no manual value (over 2 m unbraced)</span><span><i style="background:var(--ten)"></i>base lifts</span><span>circle size = base load · dashed = no base · ◇ = jack over 0.36 m · thick line = loaded celosía</span></div></div>
  <div class="card"><h2 id="pickTitle">Pick a base</h2><div id="pick" class="col mute">Click a circle on the plan or a row in the table.</div></div>
 </div>
+<div class="card"><h2>Celosías: bending against the SafLock reference (4.74 kN·m)</h2>
+<p class="mute" style="margin:0 0 8px;font-size:14px">Each H-beam rests on a celosía (truss ledger) between two standards. A beam far from a standard bends the celosía; over 1.0× is over the reference. Click a row to fly to it in 3D. The 8 ft celosía itself is not in the manual: 4.74 kN·m comes from the 2.13 m part (p.47).</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Celosía</th><th>Level</th><th>Beams on it (kN, ×1.2)</th><th class="n">Bending</th><th class="n">Ends kN</th></tr></thead><tbody id="celbody"></tbody></table></div></div>
 <div class="card"><h2>All bases, heaviest first</h2><div class="scroll"><table class="stack"><thead><tr><th>Standard</th><th>Row</th><th class="n">Base height</th><th class="n">Base kN</th><th class="n">Jack ext.</th><th>Standard check</th><th>Comes in from</th></tr></thead><tbody id="tbody"></tbody></table></div></div>
 <p class="mute" id="foot" style="font-size:13px"></p>
 </div>
@@ -85,7 +89,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--line)}
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const st = {view: "plan", side: "L", dyn: "x12", bal: "empty", colour: "std", pick: null};
+const st = {view: "plan", side: "L", dyn: "x12", bal: "empty", colour: "std", focus: "all", pick: null, cel: null};
 let D = [], META = {};
 const rows = ["front", "row 2", "row 3", "row 4", "row 5"];
 const rowName = p => p < -0.5 ? "outrigger" : (rows[Math.round(p / 2.438)] || `p ${p}`);
@@ -161,6 +165,19 @@ function table() {
 }
 $("tbody").addEventListener("click", e => { const t = e.target.closest("tr"); if (t) pick(+t.dataset.a, +t.dataset.p); });
 $("tbody").addEventListener("keydown", e => { const t = e.target.closest("tr"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(+t.dataset.a, +t.dataset.p); } });
+function celRows() {
+  const C = D.filter(r => r.t === "celosia" && r.side === st.side).sort((x, y) => y.ratio - x.ratio);
+  $("celbody").innerHTML = C.map((c, i) => `<tr tabindex="0" data-c="${i}"><td>${c.along === "a" ? `a ${c.a0 > 0 ? "+" : ""}${c.a0} → ${c.a1 > 0 ? "+" : ""}${c.a1}` : `axis a ${c.a0 > 0 ? "+" : ""}${c.a0}, front → back`}<br><span class="mute">${rowName(c.p0)}${c.added ? " · new (step 27)" : ""}</span></td><td>z ${c.z}</td><td>${c.loads.map(l => `${esc(l[0])} ${Math.abs(l[1]).toFixed(1)}${l[1] < 0 ? " ↑" : ""}`).join(" · ")}</td><td class="n"><span class="pill ${cls(c.ratio)}">${c.ratio}×</span></td><td class="n">${Math.abs(c.end0).toFixed(1)} / ${Math.abs(c.end1).toFixed(1)}</td></tr>`).join("");
+  celList = C;
+}
+let celList = [];
+$("celbody").addEventListener("click", e => { const t = e.target.closest("tr"); if (t) flyCel(celList[+t.dataset.c]); });
+$("celbody").addEventListener("keydown", e => { const t = e.target.closest("tr"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); flyCel(celList[+t.dataset.c]); } });
+function flyCel(c) {
+  st.cel = c; st.view = "3d"; st.focus = "celosia"; render();
+  setTimeout(() => V && V.fly(c), 60);
+  $("fig3").scrollIntoView({behavior: "smooth", block: "center"});
+}
 function kpis() {
   const S = stds(), B = S.filter(r => r.base != null), tot = D.find(r => r.t === "total" && r.side === st.side);
   const sum = B.reduce((a, r) => a + r.base, 0), up = B.filter(r => r.base < 0), over = S.filter(r => r.worst > 1).length;
@@ -173,13 +190,13 @@ function kpis() {
 }
 function render() {
   if (!st.pick) worstPick();
-  for (const g of ["view", "side", "dyn", "bal", "colour"]) for (const b of $(g).children) b.setAttribute("aria-pressed", b.dataset.v === st[g]);
+  for (const g of ["view", "side", "dyn", "bal", "colour", "focus"]) for (const b of $(g).children) b.setAttribute("aria-pressed", b.dataset.v === st[g]);
   $("fig").hidden = st.view !== "plan"; $("fig3").hidden = st.view !== "3d";
   $("planTitle").textContent = `${st.side === "L" ? "Left" : "Right"} wing · ${st.view === "3d" ? "3D" : "plan"} · ${st.dyn === "x12" ? "hung loads ×1.2" : "static"} · ballast ${st.bal}`;
-  kpis(); table(); draw(); showPick();
+  kpis(); table(); celRows(); draw(); showPick();
   if (st.view === "3d") three3d();
 }
-for (const g of ["view", "side", "dyn", "bal", "colour"]) $(g).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st[g] = b.dataset.v; if (g === "side") st.pick = null; render(); });
+for (const g of ["view", "side", "dyn", "bal", "colour", "focus"]) $(g).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st[g] = b.dataset.v; if (g === "side") st.pick = null; render(); });
 
 // ---------------- 3D view (three.js r128, loaded only when 3D is chosen) ----------------
 let V = null, loading = null;
@@ -232,7 +249,7 @@ function makeViewer() {
     return m;
   }
   function build() {
-    const key = `${st.side}|${caseKey()}|${st.colour}|${document.documentElement.dataset.theme || ""}`;
+    const key = `${st.side}|${caseKey()}|${st.colour}|${st.focus}|${document.documentElement.dataset.theme || ""}`;
     if (key === built) { mark(); return; }
     const first = !built;
     built = key;
@@ -248,17 +265,25 @@ function makeViewer() {
       const q = m.g; pos.push(X(q[0]), q[2], q[1], X(q[3]), q[5], q[4]);
     }
     const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color: css("--faint"), transparent: true, opacity: .7})));
+    const fc = st.focus === "celosia";
+    group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color: css("--faint"), transparent: true, opacity: fc ? .25 : .7})));
     const cel = D.filter(r => r.t === "celosia" && r.side === st.side);
     for (const m of D.filter(r => r.t === "m" && r.side === st.side && r.k === "c")) {
       const q = m.g, c = cel.find(c => Math.abs(c.z - q[2]) < .06 && Math.abs(c.a0 - Math.min(q[0], q[3])) < .05 && Math.abs(c.p0 - Math.min(q[1], q[4])) < .05);
       const col = c ? cvar(cls(c.ratio)).replace(/var\((--[a-z]+)\)/, (mm, v) => css(v)) : css("--steel");
-      group.add(cyl([X(q[0]), q[2] + .25, q[1]], [X(q[3]), q[5] + .25, q[4]], c ? .09 : .05, col));
+      const r = c ? (fc ? (c.ratio > 1 ? .2 : .12) : .09) : .05;
+      const m1 = cyl([X(q[0]), q[2], q[1]], [X(q[3]), q[5], q[4]], r * .6, col), m2 = cyl([X(q[0]), q[2] + .5, q[1]], [X(q[3]), q[5] + .5, q[4]], r * .6, col);
+      group.add(m1); group.add(m2);
+      for (let k = 0; k <= 4; k++) {            // lattice webs between the two chords
+        const t0 = k / 4, t1 = Math.min(1, (k + .5) / 4);
+        const P0 = [X(q[0] + (q[3] - q[0]) * t0), q[2], q[1] + (q[4] - q[1]) * t0], P1 = [X(q[0] + (q[3] - q[0]) * t1), q[2] + .5, q[1] + (q[4] - q[1]) * t1];
+        group.add(cyl(P0, P1, r * .35, col));
+      }
     }
     // standards, piece by piece in their check colour
     for (const r of S) for (const sg of r.segs) {
       if (sg[1] - sg[0] < .01) continue;
-      group.add(cyl([X(r.a), sg[0], r.p], [X(r.a), sg[1], r.p], .045, colourOfSeg(sg)));
+      group.add(cyl([X(r.a), sg[0], r.p], [X(r.a), sg[1], r.p], .045, fc ? css("--faint") : colourOfSeg(sg)));
     }
     // H-beams and hoists
     for (const h of D.filter(r => r.t === "hoist" && r.side === st.side)) {
@@ -280,8 +305,27 @@ function makeViewer() {
     // labels
     $("lab3").innerHTML = S.filter(r => r.base != null).map((r, i) => `<span class="l3${r.base < 0 ? " up" : ""}" data-i="${i}">${r.base < 0 ? "↑" : ""}${Math.abs(r.base).toFixed(1)}</span>`).join("");
     labels = S.filter(r => r.base != null).map((r, i) => ({v: new THREE.Vector3(X(r.a), r.bottom + .35, r.p), el: $("lab3").children[i], r}));
+    if (fc) {
+      $("lab3").innerHTML = "";
+      labels = [];
+      for (const c of cel.filter(c => c.ratio > .8)) {
+        const el = document.createElement("span");
+        el.className = "l3"; el.style.borderColor = cvar(cls(c.ratio)); el.style.color = cvar(cls(c.ratio));
+        el.textContent = `${c.ratio}× · ${c.loads.map(l => l[0]).join(" ")}`;
+        $("lab3").appendChild(el);
+        const cx = c.along === "a" ? (c.a0 + c.a1) / 2 : c.a0, cp = c.along === "a" ? c.p0 : (c.p0 + c.p1) / 2;
+        labels.push({v: new THREE.Vector3(X(cx), c.z + 1.0, cp), el});
+      }
+    }
+    if (first && st.cel) { built = key; fly(st.cel); mark(); return; }
     if (first) { cam.position.set(X(-2.5) - 22, 21, -44); ctl.target.set(X(-2.5), 9, 4.5); ctl.update(); }
     mark();
+  }
+  function fly(c) {
+    const cx = c.along === "a" ? (c.a0 + c.a1) / 2 : c.a0, cp = c.along === "a" ? c.p0 : (c.p0 + c.p1) / 2;
+    ctl.target.set(X(cx), c.z + .3, cp);
+    cam.position.set(X(cx) + (st.side === "R" ? 3 : -3), c.z + 3, cp - 8);
+    ctl.update();
   }
   function mark() {
     for (const d of discs) {
@@ -316,7 +360,7 @@ function makeViewer() {
     }
   })();
   size();
-  return {build, mark};
+  return {build, mark, fly};
 }
 fetch("data.json").then(r => r.json()).then(j => {
   D = j; META = D.find(r => r.t === "meta");
