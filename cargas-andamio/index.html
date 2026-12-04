@@ -38,7 +38,13 @@ h1{font:800 clamp(24px,3vw,32px)/1.08 var(--display);margin:0;text-wrap:balance}
 .card h2{font:800 17px/1.2 var(--display);margin:0 0 8px}
 .fig{position:relative;aspect-ratio:2.1/1;min-height:300px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .l3{position:absolute;transform:translate(-50%,-100%);padding:1px 4px;border-radius:3px;background:var(--sheet);color:var(--ink);white-space:nowrap;border:1px solid var(--line)}
-.l3.up{color:var(--ten)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.l3.up{color:var(--ten)}
+.ccard{position:absolute;z-index:5;left:10px;top:10px;width:min(460px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;
+ background:var(--sheet);border:1px solid var(--faint);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:12px;font-size:14px}
+.ccard h3{font:800 16px/1.2 var(--display);margin:0 32px 4px 0}
+.ccard .x{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:none;color:var(--ink);font-size:20px;cursor:pointer}
+.ccard table{font-size:13px}.ccard td,.ccard th{padding:4px}
+.ccard svg{width:100%;height:auto;display:block;margin:6px 0}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font-family:var(--mono)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mid);margin-top:8px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
@@ -74,8 +80,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--line)}
 </div>
 <div class="kpis" id="kpis"><div class="kpi"><b>…</b><span>loading data</span></div></div>
 <div class="main">
- <div class="card"><h2 id="planTitle">Plan</h2><div class="fig" id="fig"><svg id="plan" role="img" aria-label="Plan of the wing with each standard base and its load"></svg></div>
-  <div class="fig" id="fig3" hidden style="aspect-ratio:1.5/1;border-radius:6px;overflow:hidden;background:var(--bg)"><canvas id="c3" aria-label="3D view of the wing scaffold with base loads"></canvas><div id="lab3" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;font:600 11px var(--mono)"></div><div id="msg3" class="mute" style="position:absolute;left:10px;bottom:8px;font-size:12px">drag to orbit · scroll to zoom · right-drag to pan · click a base</div></div>
+ <div class="card"><h2 id="planTitle">Plan</h2><div class="fig" id="fig"><svg id="plan" role="img" aria-label="Plan of the wing with each standard base and its load"></svg><div class="ccard" id="card2" hidden></div></div>
+  <div class="fig" id="fig3" hidden style="aspect-ratio:1.5/1;border-radius:6px;overflow:hidden;background:var(--bg)"><canvas id="c3" aria-label="3D view of the wing scaffold with base loads"></canvas><div id="lab3" style="position:absolute;inset:0;pointer-events:none;overflow:hidden;font:600 11px var(--mono)"></div><div id="msg3" class="mute" style="position:absolute;left:10px;bottom:8px;font-size:12px">drag to orbit · scroll to zoom · right-drag to pan · click a base or a celosía</div><div class="ccard" id="card3" hidden></div></div>
   <div class="legend"><span><i style="background:var(--ok)"></i>under 0.8 of the limit</span><span><i style="background:var(--warn)"></i>0.8–1.0</span><span><i style="background:var(--bad)"></i>over the limit</span><span><i style="background:var(--norate)"></i>no manual value (over 2 m unbraced)</span><span><i style="background:var(--ten)"></i>base lifts</span><span>circle size = base load · dashed = no base · ◇ = jack over 0.36 m · thick line = loaded celosía</span></div></div>
  <div class="card"><h2 id="pickTitle">Pick a base</h2><div id="pick" class="col mute">Click a circle on the plan or a row in the table.</div></div>
 </div>
@@ -114,7 +120,7 @@ function draw() {
   out.push(`<line x1="${X(A0)}" x2="${X(A1)}" y1="${Y(-2.15)}" y2="${Y(-2.15)}" stroke="var(--faint)" stroke-dasharray="4 4"/>`,
     `<text x="${(X(A0) + X(A1)) / 2}" y="${Y(-2.15) + 15}" text-anchor="middle" font-size="11" fill="var(--mid)">audience ↓</text>`);
   for (const c of D.filter(r => r.t === "celosia" && r.side === st.side))
-    out.push(`<line x1="${X(c.a0)}" y1="${Y(c.p0)}" x2="${X(c.a1)}" y2="${Y(c.p1)}" stroke="${cvar(cls(c.ratio))}" stroke-width="${c.ratio > 1 ? 5 : 3}" stroke-linecap="round" opacity=".75"><title>celosía z ${c.z} · ${c.ratio}× its bending limit</title></line>`);
+    out.push(`<line x1="${X(c.a0)}" y1="${Y(c.p0)}" x2="${X(c.a1)}" y2="${Y(c.p1)}" stroke="${cvar(cls(c.ratio))}" stroke-width="${c.ratio > 1 ? 7 : 5}" stroke-linecap="round" opacity=".8" data-cel="${D.indexOf(c)}" style="cursor:pointer"><title>celosía z ${c.z} · ${c.ratio}× its bending limit · click for the loads</title></line>`);
   const hs = D.filter(r => r.t === "hoist" && r.side === st.side);
   for (const h of hs) {
     if (h.kind !== "subs") out.push(`<line x1="${X(h.a)}" x2="${X(h.a)}" y1="${Y(-1.52)}" y2="${Y(3.15)}" stroke="var(--steel)" stroke-width="1" opacity=".45"/>`);
@@ -133,7 +139,10 @@ function draw() {
   s.innerHTML = out.join("");
 }
 const fig = new ResizeObserver(draw); fig.observe($("fig"));
-$("plan").addEventListener("click", e => { const t = e.target.closest("[data-a]"); if (t) pick(+t.dataset.a, +t.dataset.p); });
+$("plan").addEventListener("click", e => {
+  const c = e.target.closest("[data-cel]"); if (c) { celCard(D[+c.dataset.cel]); return; }
+  const t = e.target.closest("[data-a]"); if (t) pick(+t.dataset.a, +t.dataset.p);
+});
 function pick(a, p) { st.pick = {a, p}; showPick(); draw(); if (V) V.mark(); }
 function worstPick() {
   const w = stds().filter(r => r.base != null).sort((x, y) => (y.worst ?? 0) - (x.worst ?? 0))[0];
@@ -173,9 +182,46 @@ function celRows() {
 let celList = [];
 $("celbody").addEventListener("click", e => { const t = e.target.closest("tr"); if (t) flyCel(celList[+t.dataset.c]); });
 $("celbody").addEventListener("keydown", e => { const t = e.target.closest("tr"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); flyCel(celList[+t.dataset.c]); } });
+function celCard(c) {
+  const box = st.view === "3d" ? $("card3") : $("card2");
+  $("card2").hidden = true; $("card3").hidden = true;
+  if (!c) return;
+  const H = D.filter(r => r.t === "hoist" && r.side === st.side);
+  const span = c.along === "a" ? c.a1 - c.a0 : c.p1 - c.p0, x0 = c.along === "a" ? c.a0 : c.p0;
+  const rows = c.loads.map(([who, P, x]) => {
+    const ids = String(who).split("/");
+    const hs = ids.map(id => H.find(h => h.id === id)).filter(Boolean);
+    const d0 = x - x0, near = Math.min(d0, span - d0);
+    return {who, P, x: d0, near, hs};
+  });
+  const totKg = rows.reduce((t, r) => t + r.hs.reduce((u, h) => u + h.kg, 0), 0);
+  // drawing: the celosía between its two standards, one arrow per beam
+  const W = 440, Hh = 150, L = 30, R = W - 30, Yc = 92, sx = v => L + (v / span) * (R - L);
+  const svg = [`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Celosía with the loads on it">`,
+    `<rect x="${L - 3}" y="${Yc - 4}" width="6" height="56" fill="var(--steel)"/><rect x="${R - 3}" y="${Yc - 4}" width="6" height="56" fill="var(--steel)"/>`,
+    `<line x1="${L}" y1="${Yc}" x2="${R}" y2="${Yc}" stroke="${cvar(cls(c.ratio))}" stroke-width="4"/><line x1="${L}" y1="${Yc + 22}" x2="${R}" y2="${Yc + 22}" stroke="${cvar(cls(c.ratio))}" stroke-width="4"/>`];
+  for (let k = 0; k < 8; k++) svg.push(`<line x1="${L + (R - L) * k / 8}" y1="${Yc + 22}" x2="${L + (R - L) * (k + 1) / 8}" y2="${Yc}" stroke="${cvar(cls(c.ratio))}" stroke-width="2"/>`);
+  rows.forEach((r, i) => {
+    const X = sx(r.x), up = r.P < 0, y0 = up ? Yc - 4 : 18 + (i % 2) * 22, y1 = up ? 22 + (i % 2) * 22 : Yc - 4;
+    svg.push(`<line x1="${X}" y1="${y0}" x2="${X}" y2="${y1}" stroke="${up ? "var(--ten)" : "var(--ink)"}" stroke-width="2" marker-end="url(#ah)"/>`,
+      `<text x="${X}" y="${(up ? y1 : y0) - 4}" text-anchor="middle" font-size="11" font-weight="600" fill="${up ? "var(--ten)" : "var(--ink)"}">${esc(r.who)} ${Math.abs(r.P).toFixed(1)} kN${up ? " ↑" : ""}</text>`);
+  });
+  svg.push(`<text x="${L}" y="${Hh - 4}" text-anchor="middle" font-size="11" fill="var(--mid)">${Math.abs(c.end0).toFixed(1)} kN</text><text x="${R}" y="${Hh - 4}" text-anchor="middle" font-size="11" fill="var(--mid)">${Math.abs(c.end1).toFixed(1)} kN</text>`,
+    `<text x="${(L + R) / 2}" y="${Hh - 4}" text-anchor="middle" font-size="11" fill="var(--mid)">${span.toFixed(2)} m between standards</text>`,
+    `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink)"/></marker></defs></svg>`);
+  const tr = rows.map(r => `<tr><td><b>${esc(r.who)}</b></td><td>${r.hs.length ? r.hs.map(h => `${esc(h.id)} <span class="mute">${esc(h.kind)}</span> ${h.kg.toFixed(0)} kg`).join("<br>") : `<span class="mute">beam self-weight</span>`}</td><td class="n">${r.hs.length ? (r.hs.reduce((u, h) => u + h.kg, 0) * META.dyn).toFixed(0) : "–"}</td><td class="n"><b>${Math.abs(r.P).toFixed(1)}${r.P < 0 ? " ↑" : ""}</b></td><td class="n">${r.near.toFixed(2)} m</td></tr>`).join("");
+  const where = c.along === "a" ? `a ${c.a0 > 0 ? "+" : ""}${c.a0} → ${c.a1 > 0 ? "+" : ""}${c.a1} · ${rowName(c.p0)}` : `axis a ${c.a0 > 0 ? "+" : ""}${c.a0} · front → row 2`;
+  box.innerHTML = `<button class="x" aria-label="Close">×</button><h3>Celosía · ${where} · z ${c.z}</h3>
+    <div><span class="pill ${cls(c.ratio)}">${c.ratio}× the bending limit</span> <span class="mute">M ${Math.abs(c.M).toFixed(2)} kN·m of 4.74</span></div>
+    ${svg.join("")}
+    <table><thead><tr><th>Beam</th><th>Hanging on it (incl. 40 kg motor)</th><th class="n">×1.2 kg</th><th class="n">Push here kN</th><th class="n">To standard</th></tr></thead><tbody>${tr}</tbody></table>
+    <p class="mute" style="margin:8px 0 0;font-size:13px">Total hanging from these beams: <b>${totKg.toFixed(0)} kg</b> (×1.2: ${(totKg * META.dyn).toFixed(0)} kg). "Push here" is what each beam puts on this celosía: the beam rests on the front and back celosías, and a load hung in front of the scaffold pushes the front one down harder and lifts the back one (↑). Farther from a standard = more bending.</p>`;
+  box.hidden = false;
+  box.querySelector(".x").addEventListener("click", () => { box.hidden = true; });
+}
 function flyCel(c) {
   st.cel = c; st.view = "3d"; st.focus = "celosia"; render();
-  setTimeout(() => V && V.fly(c), 60);
+  setTimeout(() => { V && V.fly(c); celCard(c); }, 80);
   $("fig3").scrollIntoView({behavior: "smooth", block: "center"});
 }
 function kpis() {
@@ -196,7 +242,7 @@ function render() {
   kpis(); table(); celRows(); draw(); showPick();
   if (st.view === "3d") three3d();
 }
-for (const g of ["view", "side", "dyn", "bal", "colour", "focus"]) $(g).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st[g] = b.dataset.v; if (g === "side") st.pick = null; render(); });
+for (const g of ["view", "side", "dyn", "bal", "colour", "focus"]) $(g).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st[g] = b.dataset.v; if (g === "side" || g === "view") { $("card2").hidden = true; $("card3").hidden = true; } if (g === "side") st.pick = null; render(); });
 
 // ---------------- 3D view (three.js r128, loaded only when 3D is chosen) ----------------
 let V = null, loading = null;
@@ -238,7 +284,7 @@ function makeViewer() {
   ctl.enableDamping = true;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, .95));
   const sun = new THREE.DirectionalLight(0xffffff, .55); sun.position.set(-20, 40, -30); scene.add(sun);
-  let group = null, discs = [], labels = [], built = "";
+  let group = null, discs = [], labels = [], built = "", celPick = [];
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   const X = (a) => st.side === "R" ? -a : a;          // R mirrored: seen from the audience, like the plan
   function cyl(p0, p1, r, col) {
@@ -254,7 +300,7 @@ function makeViewer() {
     const first = !built;
     built = key;
     if (group) scene.remove(group);
-    group = new THREE.Group(); scene.add(group); discs = [];
+    group = new THREE.Group(); scene.add(group); discs = []; celPick = [];
     const S = stds();
     // ground
     const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 18), new THREE.MeshLambertMaterial({color: css("--line"), transparent: true, opacity: .55}));
@@ -274,10 +320,12 @@ function makeViewer() {
       const r = c ? (fc ? (c.ratio > 1 ? .2 : .12) : .09) : .05;
       const m1 = cyl([X(q[0]), q[2], q[1]], [X(q[3]), q[5], q[4]], r * .6, col), m2 = cyl([X(q[0]), q[2] + .5, q[1]], [X(q[3]), q[5] + .5, q[4]], r * .6, col);
       group.add(m1); group.add(m2);
+      if (c) { m1.userData.cel = c; m2.userData.cel = c; celPick.push(m1, m2); }
       for (let k = 0; k <= 4; k++) {            // lattice webs between the two chords
         const t0 = k / 4, t1 = Math.min(1, (k + .5) / 4);
         const P0 = [X(q[0] + (q[3] - q[0]) * t0), q[2], q[1] + (q[4] - q[1]) * t0], P1 = [X(q[0] + (q[3] - q[0]) * t1), q[2] + .5, q[1] + (q[4] - q[1]) * t1];
-        group.add(cyl(P0, P1, r * .35, col));
+        const wb = cyl(P0, P1, r * .35, col); group.add(wb);
+        if (c) { wb.userData.cel = c; celPick.push(wb); }
       }
     }
     // standards, piece by piece in their check colour
@@ -344,8 +392,10 @@ function makeViewer() {
     const b = cv.getBoundingClientRect();
     mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
     ray.setFromCamera(mouse, cam);
-    const hit = ray.intersectObjects(discs)[0];
-    if (hit) pick(hit.object.userData.a, hit.object.userData.p);
+    const hit = ray.intersectObjects(discs.concat(celPick))[0];
+    if (!hit) return;
+    if (hit.object.userData.cel) celCard(hit.object.userData.cel);
+    else pick(hit.object.userData.a, hit.object.userData.p);
   });
   (function loop() {
     requestAnimationFrame(loop);
